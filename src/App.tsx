@@ -83,23 +83,6 @@ const ProtocolosIA = lazyPage(() => import("./pages/ProtocolosIA.tsx"));
 const ReunioesMeetingsModule = lazyPage(() => import("./pages/ReunioesMeetingsModule.tsx"));
 const PermissoesUsuarios = lazyPage(() => import("./pages/PermissoesUsuarios.tsx"));
 const PatientAuditLog = lazyPage(() => import("./pages/PatientAuditLog.tsx"));
-const HLDashboard = lazyPage(() => import("./modules/hygiene-logistics/pages/HLDashboard.tsx"));
-const HLStock = lazyPage(() => import("./modules/hygiene-logistics/pages/HLStock.tsx"));
-const HLProducts = lazyPage(() => import("./modules/hygiene-logistics/pages/HLProducts.tsx"));
-const HLMonthlyOrder = lazyPage(() => import("./modules/hygiene-logistics/pages/HLMonthlyOrder.tsx"));
-const HLResupplyMatrix = lazyPage(() => import("./modules/hygiene-logistics/pages/HLResupplyMatrix.tsx"));
-const HLAbcCurve = lazyPage(() => import("./modules/hygiene-logistics/pages/HLAbcCurve.tsx"));
-const HLSawtooth = lazyPage(() => import("./modules/hygiene-logistics/pages/HLSawtooth.tsx"));
-const HLStockEntry = lazyPage(() => import("./modules/hygiene-logistics/pages/HLStockEntry.tsx"));
-const HLSectorOutput = lazyPage(() => import("./modules/hygiene-logistics/pages/HLSectorOutput.tsx"));
-const HLEquipmentInventory = lazyPage(() => import("./modules/hygiene-logistics/pages/HLEquipmentInventory.tsx"));
-const HLCleaningSchedule = lazyPage(() => import("./modules/hygiene-logistics/pages/HLCleaningSchedule.tsx"));
-const HLCleaningAudit = lazyPage(() => import("./modules/hygiene-logistics/pages/HLCleaningAudit.tsx"));
-const HLNonconformities = lazyPage(() => import("./modules/hygiene-logistics/pages/HLNonconformities.tsx"));
-const HLReports = lazyPage(() => import("./modules/hygiene-logistics/pages/HLReports.tsx"));
-const HLSettings = lazyPage(() => import("./modules/hygiene-logistics/pages/HLSettings.tsx"));
-const HLOrderSchedule = lazyPage(() => import("./modules/hygiene-logistics/pages/HLOrderSchedule.tsx"));
-const HLValueGrid = lazyPage(() => import("./modules/hygiene-logistics/pages/HLValueGrid.tsx"));
 
 // Dados valem 1 min e não são rebuscados a cada vez que a janela volta ao foco
 // (com o padrão, trocar de aba recarregava os painéis inteiros)
@@ -197,24 +180,6 @@ const App = () => (
               <Route path="/maternidade/relatorio" element={<MaternityReport />} />
               <Route path="/protocolos-ia" element={<ProtocolosIA />} />
               <Route path="/reunioes-atas" element={<ReunioesMeetingsModule />} />
-              <Route path="/hygiene-logistics/dashboard" element={<HLDashboard />} />
-              <Route path="/hygiene-logistics/stock" element={<HLStock />} />
-              <Route path="/hygiene-logistics/products" element={<HLProducts />} />
-              <Route path="/hygiene-logistics/monthly-order" element={<HLMonthlyOrder />} />
-              <Route path="/hygiene-logistics/resupply-matrix" element={<HLResupplyMatrix />} />
-              <Route path="/hygiene-logistics/abc-curve" element={<HLAbcCurve />} />
-              <Route path="/hygiene-logistics/sawtooth" element={<HLSawtooth />} />
-              <Route path="/hygiene-logistics/sawtooth/:productId" element={<HLSawtooth />} />
-              <Route path="/hygiene-logistics/stock-entry" element={<HLStockEntry />} />
-              <Route path="/hygiene-logistics/sector-output" element={<HLSectorOutput />} />
-              <Route path="/hygiene-logistics/equipment-inventory" element={<HLEquipmentInventory />} />
-              <Route path="/hygiene-logistics/cleaning-schedule" element={<HLCleaningSchedule />} />
-              <Route path="/hygiene-logistics/cleaning-audit" element={<HLCleaningAudit />} />
-              <Route path="/hygiene-logistics/nonconformities" element={<HLNonconformities />} />
-              <Route path="/hygiene-logistics/reports" element={<HLReports />} />
-              <Route path="/hygiene-logistics/settings" element={<HLSettings />} />
-              <Route path="/hygiene-logistics/order-schedule" element={<HLOrderSchedule />} />
-              <Route path="/hygiene-logistics/value-grid" element={<HLValueGrid />} />
             </Route>
           </Route>
 
