@@ -14,6 +14,19 @@ import { RequireSuperAdmin } from "./components/RequireSuperAdmin.tsx";
 import { RequireAdmin } from "./components/RequireAdmin.tsx";
 import { RequireHospitalAccess } from "./components/RequireHospitalAccess.tsx";
 const Index = lazyPage(() => import("./pages/Index.tsx"));
+const DiagVisaoGeral = lazyPage(() => import("./modules/situational-diagnosis/pages/VisaoGeral.tsx"));
+const DiagCiclos = lazyPage(() => import("./modules/situational-diagnosis/pages/Ciclos.tsx"));
+const DiagNovoCiclo = lazyPage(() => import("./modules/situational-diagnosis/pages/NovoCiclo.tsx"));
+const DiagCicloDetalhe = lazyPage(() => import("./modules/situational-diagnosis/pages/CicloDetalhe.tsx"));
+const DiagSetorDetalhe = lazyPage(() => import("./modules/situational-diagnosis/pages/SetorDetalhe.tsx"));
+const DiagColeta = lazyPage(() => import("./modules/situational-diagnosis/pages/Coleta.tsx"));
+const DiagColetaSetor = lazyPage(() => import("./modules/situational-diagnosis/pages/ColetaSetor.tsx"));
+const DiagRevisao = lazyPage(() => import("./modules/situational-diagnosis/pages/Revisao.tsx"));
+const DiagRiscos = lazyPage(() => import("./modules/situational-diagnosis/pages/Riscos.tsx"));
+const DiagPlanos = lazyPage(() => import("./modules/situational-diagnosis/pages/Planos.tsx"));
+const DiagRelatorios = lazyPage(() => import("./modules/situational-diagnosis/pages/Relatorios.tsx"));
+const DiagModelos = lazyPage(() => import("./modules/situational-diagnosis/pages/Modelos.tsx"));
+const DiagConfiguracoes = lazyPage(() => import("./modules/situational-diagnosis/pages/Configuracoes.tsx"));
 const SelectHospital = lazyPage(() => import("./pages/SelectHospital.tsx"));
 const Login = lazyPage(() => import("./pages/Login.tsx"));
 const Register = lazyPage(() => import("./pages/Register.tsx"));
@@ -180,6 +193,19 @@ const App = () => (
               <Route path="/maternidade/relatorio" element={<MaternityReport />} />
               <Route path="/protocolos-ia" element={<ProtocolosIA />} />
               <Route path="/reunioes-atas" element={<ReunioesMeetingsModule />} />
+              <Route path="/diagnostico-situacional" element={<DiagVisaoGeral />} />
+              <Route path="/diagnostico-situacional/ciclos" element={<DiagCiclos />} />
+              <Route path="/diagnostico-situacional/ciclos/novo" element={<DiagNovoCiclo />} />
+              <Route path="/diagnostico-situacional/ciclos/:cycleId" element={<DiagCicloDetalhe />} />
+              <Route path="/diagnostico-situacional/ciclos/:cycleId/setores/:sectorId" element={<DiagSetorDetalhe />} />
+              <Route path="/diagnostico-situacional/coleta" element={<DiagColeta />} />
+              <Route path="/diagnostico-situacional/coleta/:sectorId" element={<DiagColetaSetor />} />
+              <Route path="/diagnostico-situacional/revisao" element={<DiagRevisao />} />
+              <Route path="/diagnostico-situacional/riscos" element={<DiagRiscos />} />
+              <Route path="/diagnostico-situacional/planos" element={<DiagPlanos />} />
+              <Route path="/diagnostico-situacional/relatorios" element={<DiagRelatorios />} />
+              <Route path="/diagnostico-situacional/modelos" element={<DiagModelos />} />
+              <Route path="/diagnostico-situacional/configuracoes" element={<DiagConfiguracoes />} />
             </Route>
           </Route>
 
