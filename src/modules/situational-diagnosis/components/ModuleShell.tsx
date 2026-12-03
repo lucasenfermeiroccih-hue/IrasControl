@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
+import { ErroTela } from "@/components/ErroTela";
 import { useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, CloudOff, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -54,6 +55,7 @@ export function ModuleShell({ titulo, descricao, acoes, children, semCiclo = fal
   titulo: string; descricao?: string; acoes?: ReactNode; children: ReactNode; semCiclo?: boolean; largura?: string;
 }) {
   const { hospitalId } = useDiagContext();
+  const location = useLocation();
   const { access, isLoading, refetch } = useAccess();
   const qc = useQueryClient();
 
@@ -121,7 +123,7 @@ export function ModuleShell({ titulo, descricao, acoes, children, semCiclo = fal
           ))}
         </div>
       </nav>
-      {conteudo}
+      <ErroTela chave={location.pathname}>{conteudo}</ErroTela>
     </div>
   );
 }

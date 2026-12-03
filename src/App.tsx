@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { ThemeProvider } from "next-themes";
 import { Graficos3D } from "@/components/Graficos3D";
 import { AvisoNovaVersao } from "@/components/AvisoNovaVersao";
+import { ErroTela } from "@/components/ErroTela";
 import { lazyPage } from "@/lib/lazyPage";
 import { CarregandoTela } from "@/components/CarregandoTela";
 import { AppLayout } from "./components/AppLayout.tsx";
@@ -112,6 +113,7 @@ const App = () => (
       <Graficos3D />
       <BrowserRouter>
         <AvisoNovaVersao />
+        <ErroTela>
         <Suspense fallback={<CarregandoTela />}>
         <Routes>
           <Route path="/" element={<Index />} />
@@ -212,6 +214,7 @@ const App = () => (
           <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
+        </ErroTela>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
