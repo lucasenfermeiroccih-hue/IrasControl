@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import {
-  BellRing, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, ExternalLink, History, Settings2, Undo2,
+  BellRing, CheckCircle2, ChevronDown, ChevronRight, Download, Eye, ExternalLink, FileText, History, Settings2, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ConfigAlertas } from "@/components/alertas/ConfigAlertas";
+import { RelatorioMensalAlertas } from "@/components/alertas/RelatorioMensalAlertas";
 import { useAuthReady } from "@/hooks/useAuthReady";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useRegrasAlertas } from "@/hooks/useRegrasAlertas";
@@ -73,6 +74,7 @@ export function PainelAlertas({
   const [resolvendo, setResolvendo] = useState<AlertaClinico | null>(null);
   const [observacao, setObservacao] = useState("");
   const [configurando, setConfigurando] = useState(false);
+  const [relatorio, setRelatorio] = useState(false);
 
   const { user } = useAuthReady();
   const { data: hist } = useAlertasTratativas(hospitalId);
@@ -173,11 +175,18 @@ export function PainelAlertas({
               )}
             </div>
           )}
-          {hospitalId && isAdmin && (
-            <Button size="sm" variant="outline" className="ml-auto h-8 gap-1.5 text-xs" onClick={() => setConfigurando(true)}>
-              <Settings2 className="h-3.5 w-3.5" /> Prazos dos alertas
-            </Button>
-          )}
+          <span className="ml-auto flex flex-wrap gap-2">
+            {comHistorico && (
+              <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => setRelatorio(true)}>
+                <FileText className="h-3.5 w-3.5" /> Relatório mensal (PDF)
+              </Button>
+            )}
+            {hospitalId && isAdmin && (
+              <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => setConfigurando(true)}>
+                <Settings2 className="h-3.5 w-3.5" /> Prazos dos alertas
+              </Button>
+            )}
+          </span>
           </div>
           )}
 
@@ -312,6 +321,18 @@ export function PainelAlertas({
           )}
         </DialogContent>
       </Dialog>
+      {hospitalId && comHistorico && (
+        <Dialog open={relatorio} onOpenChange={setRelatorio}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Relatório mensal de alertas</DialogTitle>
+              <DialogDescription>PDF com os alertas por setor do mês escolhido, para a reunião da CCIH.</DialogDescription>
+            </DialogHeader>
+            {relatorio && <RelatorioMensalAlertas hospitalId={hospitalId} pendentes={pendentes} origem={origem} />}
+          </DialogContent>
+        </Dialog>
+      )}
+
       {hospitalId && isAdmin && (
         <Dialog open={configurando} onOpenChange={setConfigurando}>
           <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
