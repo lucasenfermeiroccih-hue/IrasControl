@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ModuleShell, EstadoVazio } from "../components/ModuleShell";
+import { AbrirColeta } from "../components/coleta/AbrirColeta";
 import { SectorStatusBadge } from "../components/Badges";
 import { BASE_ROUTE, CYCLE_STATUS_LABEL } from "../constants";
 import { filaColeta } from "../offline/sync";
@@ -77,7 +78,7 @@ function FilaPendente() {
 export default function Coleta() {
   const { cycle, cycleId, isLoading } = useCurrentCycle();
   const setores = useCycleSectors(cycleId);
-  const { access } = useAccess(cycleId);
+  const { access, pode } = useAccess(cycleId);
   const metricas = useMetrics(cycleId);
 
   const meus = useMemo(() => setoresColetaveis(access, cycleId ?? "", setores.data ?? []), [access, cycleId, setores.data]);
@@ -94,11 +95,7 @@ export default function Coleta() {
           <EstadoVazio icone={Smartphone} titulo="Nenhum ciclo" texto="Crie um ciclo em Ciclos para começar a coleta." />
         ) : (
           <>
-            {!aberto && (
-              <p className="rounded-xl border bg-muted/40 p-3 text-sm">
-                O ciclo está em <strong>{CYCLE_STATUS_LABEL[cycle.status] ?? cycle.status}</strong>: a coleta só fica aberta em coleta, revisão técnica ou validação com setores.
-              </p>
-            )}
+            {!aberto && <AbrirColeta cycle={cycle} podeGerenciar={pode("diagnosis.cycles.manage")} />}
             {meus.length === 0 ? (
               <EstadoVazio icone={Smartphone} titulo="Nenhum setor atribuído a você neste ciclo"
                 texto="O coordenador inclui avaliadores e setores na equipe do ciclo." />

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { ModuleShell, EstadoVazio } from "../components/ModuleShell";
+import { AbrirColeta } from "../components/coleta/AbrirColeta";
 import { PriorityBadge, SectorStatusBadge, StatusBadge } from "../components/Badges";
 import { EditorItem, EstadoItem } from "../components/coleta/EditorItem";
 import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RESPONSE_STATUSES } from "../constants";
@@ -41,7 +42,7 @@ export default function ColetaSetor() {
 
   const setor = useQuery({ queryKey: ["diag", "coleta", "setor", sectorId], queryFn: () => getCycleSector(sectorId), enabled: !!sectorId });
   const cycleId = setor.data?.cycle_id ?? null;
-  const { access } = useAccess(cycleId);
+  const { access, pode } = useAccess(cycleId);
   const ciclo = useQuery({ queryKey: ["diag", "cycle", cycleId], queryFn: () => getCycle(cycleId!), enabled: !!cycleId });
   const reqs = useQuery({ queryKey: ["diag", "coleta", "reqs", cycleId], queryFn: () => listCycleRequirements(cycleId!), enabled: !!cycleId, staleTime: 10 * 60_000 });
   const resps = useQuery({ queryKey: ["diag", "coleta", "resps", sectorId], queryFn: () => listResponses(cycleId!, sectorId), enabled: !!cycleId });
@@ -231,7 +232,11 @@ export default function ColetaSetor() {
         <EstadoVazio titulo="Setor não encontrado" texto="O setor não existe ou você não tem acesso a ele."
           acao={<Button asChild variant="outline"><Link to={`${BASE_ROUTE}/coleta`}>Voltar</Link></Button>} />
       ) : itens.length === 0 ? (
-        <EstadoVazio titulo="Sem itens para coletar" texto="Os itens são gerados quando o ciclo abre a coleta." />
+        <div className="space-y-3">
+          {ciclo.data && !ABERTO.includes(ciclo.data.status) && <AbrirColeta cycle={ciclo.data} podeGerenciar={pode("diagnosis.cycles.manage")} />}
+          <EstadoVazio titulo="Sem itens para coletar" texto="Os itens são gerados quando o ciclo abre a coleta."
+            acao={<Button asChild variant="outline"><Link to={`${BASE_ROUTE}/coleta`}>Voltar aos setores</Link></Button>} />
+        </div>
       ) : (
         <div className="space-y-3 pb-24">
           <Card>

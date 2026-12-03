@@ -123,7 +123,7 @@ export default function NovoCiclo() {
         }
         return null;
       case 7:
-        if (ativacao === "in_progress" && !membros.some((m) => m.role === "evaluator")) return "Para abrir a coleta, atribua ao menos um avaliador.";
+        if (ativacao === "in_progress" && !membros.some((m) => m.role === "evaluator" || m.role === "coordinator")) return "Para abrir a coleta, inclua um avaliador ou um coordenador na equipe.";
         return null;
       default: return null;
     }
