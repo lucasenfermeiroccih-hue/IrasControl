@@ -1,0 +1,392 @@
+/**
+ * Montagem dos relatórios do Diagnóstico Situacional (funções puras).
+ * Todos os números saem de diagnosis_metrics (a mesma fonte do painel) e das
+ * listas de riscos/ações; nada é recalculado por outro caminho. Cada relatório
+ * vira um Documento (seções com parágrafos e tabelas), que é exportado em PDF
+ * e em Excel. Nenhum dado de paciente entra aqui.
+ */
+import type { ActionPlan, CycleSector, MetricBlock, Metrics, Risk } from "../types";
+import { conformidade, cobertura, qualidadeEvidencia, taxaNaoObservado } from "../calculations/scoring";
+import { dimensoes, dimensoesDoCiclo, paretoAcumulado, somar } from "../calculations/metrics";
+import { LIMITES_PADRAO, type LimitesMaturidade } from "../calculations/maturity";
+import { ORDEM_PRIORIDADE } from "../calculations/risk";
+import { ACTION_STATUS_LABEL, CYCLE_STATUS_LABEL, RISK_STATUS_LABEL, SECTOR_STATUS_LABEL, type Priority } from "../constants";
+import type { Aba, Celula } from "./xlsx";
+
+export type TipoRelatorio =
+  | "executivo" | "tecnico" | "setorial" | "infraestrutura" | "assistencia" | "higiene"
+  | "riscos_p0p1" | "acoes_vencidas" | "comparacao";
+
+export const TIPOS_RELATORIO: { id: TipoRelatorio; titulo: string; descricao: string; precisaSetor?: boolean }[] = [
+  { id: "executivo", titulo: "Executivo institucional", descricao: "Cobertura, conformidade, potencialidades, riscos principais, Pareto, decisões e plano 30/60/90 dias." },
+  { id: "tecnico", titulo: "Técnico completo", descricao: "Método e limitações, resultados por setor e domínio, evidências, referências, riscos e ações." },
+  { id: "setorial", titulo: "Setorial", descricao: "Desempenho do setor, pontos fortes, NC e lacunas, riscos, plano e validação do gestor.", precisaSetor: true },
+  { id: "infraestrutura", titulo: "Infraestrutura", descricao: "Recorte dos domínios de estrutura física, utilidades, incêndio/desastres, resíduos e suprimentos." },
+  { id: "assistencia", titulo: "Assistência e segurança do paciente", descricao: "Recorte dos domínios assistenciais, de segurança do paciente e de prevenção de infecção." },
+  { id: "higiene", titulo: "Higiene e limpeza", descricao: "Recorte de higiene, limpeza, resíduos e enxoval, mais os setores de higiene/limpeza." },
+  { id: "riscos_p0p1", titulo: "Riscos P0/P1", descricao: "Riscos imediatos e altos, com barreira, responsável e prazo." },
+  { id: "acoes_vencidas", titulo: "Ações vencidas", descricao: "Ações abertas com prazo vencido e dias de atraso." },
+  { id: "comparacao", titulo: "Comparação entre ciclos", descricao: "Cobertura, conformidade, evidência, risco e maturidade dos ciclos encadeados." },
+];
+
+/**
+ * Regra dos relatórios temáticos (documentada também na tela): um domínio
+ * entra no recorte quando o nome (sem acento, minúsculo) casa com a expressão
+ * abaixo. No de higiene, também entram todas as células dos setores cujo nome
+ * contém "limp" ou "higien".
+ */
+export const RECORTES: Record<"infraestrutura" | "assistencia" | "higiene", { rotulo: string; dominio: RegExp; setor?: RegExp }> = {
+  infraestrutura: { rotulo: "infraestrutura física, utilidades/engenharia, incêndio e desastres, resíduos e suprimentos",
+    dominio: /infraestrutura|utilidades|engenharia|incendio|desastre|residuo|suprimento/ },
+  assistencia: { rotulo: "segurança do paciente, processos assistenciais, prevenção de infecção, medicamentos, centro cirúrgico/CME e apoio diagnóstico",
+    dominio: /seguranca do paciente|assistenc|infeccao|medicamento|farmacia|cirurgic|diagnostico e apoio/ },
+  higiene: { rotulo: "higiene e limpeza, resíduos e roupas/enxoval (e setores de higiene/limpeza)",
+    dominio: /higiene|limpeza|residuo|roupa|enxoval/, setor: /limp|higien/ },
+};
+
+export const normalizar = (s: string | null | undefined) =>
+  (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export interface Tabela { colunas: string[]; linhas: Celula[][] }
+export interface Secao { titulo: string; paragrafos?: string[]; tabela?: Tabela }
+export interface Documento { tipo: TipoRelatorio; titulo: string; subtitulo: string; secoes: Secao[]; rodape: string; arquivo: string }
+
+export interface ValidacaoSetor {
+  cycle_sector_id: string; manager_id: string; decision: string; statement: string | null; strengths: string | null;
+  counter_evidence: string | null; p0_acknowledged: boolean; created_at: string;
+}
+export interface ItemSetor { code: string; question: string; domain_name: string; status: string | null; finding: string | null; priority: Priority | null }
+
+export interface FonteRelatorio {
+  cycle: { code: string; name: string; status: string; starts_on: string | null; ends_on: string | null };
+  metrics: Metrics;
+  risks: Risk[];
+  actions: ActionPlan[];
+  sectors?: Pick<CycleSector, "id" | "name">[];
+  referencias?: { code: string; reference: string | null }[];
+  validacoes?: ValidacaoSetor[];
+  itensSetor?: ItemSetor[];
+  /** ciclos do mais antigo ao atual (inclui o atual) */
+  historico?: { code: string; name: string; status: string; metrics: Metrics }[];
+  /** domínio do risco (pelo item ligado), para os recortes temáticos */
+  dominioDoRisco?: Record<string, string>;
+  setorId?: string | null;
+  hoje: string; // AAAA-MM-DD
+  hospital: string;
+  usuario: string;
+  geradoEm: Date;
+  nome?: (userId: string | null | undefined) => string;
+  limites?: LimitesMaturidade;
+}
+
+// ------------------------------------------------------------------ utilitários
+/** Percentual com 1 casa (número, para a planilha); null quando indefinido. */
+export const p1 = (v: number | null | undefined) => (v === null || v === undefined || Number.isNaN(v) ? null : Math.round(v * 1000) / 10);
+const txtPct = (v: number | null | undefined) => (p1(v) === null ? "—" : `${String(p1(v)).replace(".", ",")}%`);
+export const dataBR = (iso: string | null | undefined) => {
+  if (!iso) return "—";
+  const [a, m, d] = iso.slice(0, 10).split("-");
+  return d && m && a ? `${d}/${m}/${a}` : iso;
+};
+export const riscoAberto = (r: Pick<Risk, "status">) => r.status === "open" || r.status === "mitigating";
+export const acaoAberta = (a: Pick<ActionPlan, "status">) => ["not_started", "in_progress", "blocked"].includes(a.status);
+export const acaoVencida = (a: Pick<ActionPlan, "status" | "due_date">, hoje: string) => acaoAberta(a) && !!a.due_date && a.due_date < hoje;
+export function diasEntre(de: string, ate: string) {
+  const t = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  return Math.round((t(ate) - t(de)) / 86_400_000);
+}
+export const ordenarRiscos = (lista: Risk[]) =>
+  [...lista].sort((a, b) => ORDEM_PRIORIDADE[a.priority] - ORDEM_PRIORIDADE[b.priority] || b.npr - a.npr || a.title.localeCompare(b.title));
+
+const nomeSetor = (f: FonteRelatorio, id: string | null | undefined) =>
+  !id ? "Ciclo (geral)" : f.metrics.sectors.find((s) => s.id === id)?.name ?? f.sectors?.find((s) => s.id === id)?.name ?? "—";
+const pessoa = (f: FonteRelatorio, id: string | null | undefined, nomeLivre?: string | null) =>
+  nomeLivre || (id && f.nome ? f.nome(id) : "") || "—";
+
+function linhaBloco(rotulo: string, b: MetricBlock, extra: Celula[] = []): Celula[] {
+  return [rotulo, ...extra, b.total, b.answered, p1(cobertura(b)), p1(conformidade(b)), p1(qualidadeEvidencia(b)), b.c, b.pc, b.nc, b.na, b.no, b.p0, b.p1];
+}
+const COLS_BLOCO = ["Itens", "Respondidos", "Cobertura (%)", "Conformidade (%)", "Evidência (%)", "C", "PC", "NC", "NA", "NO", "P0", "P1"];
+
+const tabelaRiscos = (f: FonteRelatorio, lista: Risk[]): Tabela => ({
+  colunas: ["Prioridade", "NPR", "Risco", "Setor", "Barreira imediata", "Responsável", "Prazo", "Status", "NPR residual"],
+  linhas: ordenarRiscos(lista).map((r) => [r.priority, r.npr, r.title, nomeSetor(f, r.cycle_sector_id), r.immediate_barrier ?? "",
+    pessoa(f, r.owner_user_id, r.owner_name), dataBR(r.due_date), RISK_STATUS_LABEL[r.status] ?? r.status, r.residual_npr]),
+});
+const tabelaAcoes = (f: FonteRelatorio, lista: ActionPlan[]): Tabela => ({
+  colunas: ["Prioridade", "O quê", "Por quê", "Onde", "Quem", "Quando", "Como", "Quanto (R$)", "Status", "Progresso (%)", "Eficácia"],
+  linhas: lista.map((a) => [a.priority, a.what, a.why ?? "", a.where_text ?? nomeSetor(f, a.cycle_sector_id), pessoa(f, a.who_user_id, a.who_name),
+    dataBR(a.due_date), a.how ?? "", a.estimated_cost, ACTION_STATUS_LABEL[a.status] ?? a.status, a.progress,
+    a.effectiveness_result === "effective" ? "Eficaz" : a.effectiveness_result === "partially_effective" ? "Parcial"
+      : a.effectiveness_result === "not_effective" ? "Não eficaz" : ""]),
+});
+
+/** Potencialidades: domínios com maior conformidade (só os avaliados). */
+export function potencialidades(m: Metrics, n = 5) {
+  return m.domains.filter((d) => d.max_pts > 0)
+    .map((d) => ({ ...d, conf: conformidade(d) ?? 0 }))
+    .sort((a, b) => b.conf - a.conf || b.max_pts - a.max_pts || a.order - b.order)
+    .slice(0, n);
+}
+
+/** Plano 30/60/90: ações abertas por janela de prazo (vencidas entram nos 30 dias). */
+export function plano306090(actions: ActionPlan[], hoje: string) {
+  const janelas: Record<"30" | "60" | "90" | "depois" | "sem_prazo", ActionPlan[]> = { "30": [], "60": [], "90": [], depois: [], sem_prazo: [] };
+  for (const a of actions.filter(acaoAberta)) {
+    if (!a.due_date) { janelas.sem_prazo.push(a); continue; }
+    const d = diasEntre(hoje, a.due_date);
+    janelas[d <= 30 ? "30" : d <= 60 ? "60" : d <= 90 ? "90" : "depois"].push(a);
+  }
+  for (const k of Object.keys(janelas) as (keyof typeof janelas)[]) janelas[k].sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""));
+  return janelas;
+}
+
+/** Decisões que a direção precisa tomar, derivadas dos dados. */
+export function decisoesNecessarias(f: FonteRelatorio): string[] {
+  const abertos = f.risks.filter(riscoAberto);
+  const d: string[] = [];
+  const p0 = abertos.filter((r) => r.priority === "P0");
+  if (p0.length) d.push(`${p0.length} risco(s) P0 aberto(s): confirmar barreira imediata, responsável e recursos.`);
+  const semDono = abertos.filter((r) => !r.owner_user_id && !r.owner_name);
+  if (semDono.length) d.push(`${semDono.length} risco(s) aberto(s) sem responsável definido.`);
+  const venc = f.actions.filter((a) => acaoVencida(a, f.hoje));
+  if (venc.length) d.push(`${venc.length} ação(ões) com prazo vencido: repactuar prazo ou remover impedimento.`);
+  const bloq = f.actions.filter((a) => a.status === "blocked");
+  if (bloq.length) d.push(`${bloq.length} ação(ões) bloqueada(s) aguardando decisão.`);
+  const custo = f.actions.filter(acaoAberta).reduce((s, a) => s + (Number(a.estimated_cost) || 0), 0);
+  if (custo > 0) d.push(`Aprovar orçamento estimado das ações abertas: R$ ${custo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`);
+  const pend = f.metrics.sectors.filter((s) => !["validated", "closed"].includes(s.status));
+  if (pend.length) d.push(`${pend.length} setor(es) ainda sem validação do gestor.`);
+  if (!d.length) d.push("Nenhuma decisão pendente identificada nos dados do ciclo.");
+  return d;
+}
+
+// ------------------------------------------------------------------ relatórios
+function resumo(f: FonteRelatorio): string[] {
+  const dim = dimensoesDoCiclo(f.metrics, f.limites ?? LIMITES_PADRAO);
+  const total = somar(f.metrics.sectors);
+  const validados = f.metrics.sectors.filter((s) => ["validated", "closed"].includes(s.status)).length;
+  return [
+    `Cobertura da coleta: ${txtPct(dim.cobertura)} (${total.answered} de ${total.total} itens).`,
+    `Conformidade ponderada: ${txtPct(dim.conformidade)} (${total.pts} de ${total.max_pts} pontos; NA e NO fora do denominador).`,
+    `Qualidade da evidência: ${txtPct(dim.evidencia)}. Itens não observados (NO): ${total.no} (${txtPct(dim.naoObservado)} dos respondidos).`,
+    `Risco: ${dim.riscoP0} P0 e ${dim.riscoP1} P1 em aberto. Maturidade: nível ${dim.maturidade.nivel} — ${dim.maturidade.nome}.`,
+    `Setores validados pelo gestor: ${validados} de ${f.metrics.sectors.length}.`,
+  ];
+}
+
+function executivo(f: FonteRelatorio): Secao[] {
+  const m = f.metrics;
+  const abertos = f.risks.filter(riscoAberto);
+  const pp = paretoAcumulado(m.pareto).slice(0, 10);
+  const plano = plano306090(f.actions, f.hoje);
+  const linhasPlano: Celula[][] = [];
+  for (const [k, rot] of [["30", "Até 30 dias"], ["60", "31 a 60 dias"], ["90", "61 a 90 dias"]] as const) {
+    for (const a of plano[k]) linhasPlano.push([rot, a.what, pessoa(f, a.who_user_id, a.who_name), dataBR(a.due_date), a.priority, ACTION_STATUS_LABEL[a.status] ?? a.status]);
+  }
+  const total = somar(m.sectors);
+  return [
+    { titulo: "Resumo do ciclo", paragrafos: resumo(f) },
+    { titulo: "Conformidade geral e por domínio", tabela: { colunas: ["Domínio", ...COLS_BLOCO],
+      linhas: [...m.domains.map((d) => linhaBloco(d.name, d)), linhaBloco("Total do ciclo", total)] } },
+    { titulo: "Cinco potencialidades", paragrafos: potencialidades(m).length ? undefined : ["Ainda não há domínios avaliados."],
+      tabela: { colunas: ["Domínio", "Conformidade (%)", "Evidência (%)", "Itens avaliados"],
+        linhas: potencialidades(m).map((d) => [d.name, p1(d.conf), p1(qualidadeEvidencia(d)), d.c + d.pc + d.nc]) } },
+    { titulo: "Cinco riscos principais", paragrafos: abertos.length ? undefined : ["Nenhum risco aberto registrado."],
+      tabela: tabelaRiscos(f, ordenarRiscos(abertos).slice(0, 5)) },
+    { titulo: "P0 e P1", paragrafos: [
+      `Riscos abertos: ${m.risks.open_p0} P0 e ${m.risks.open_p1} P1. Itens com P0 na coleta: ${total.p0}; com P1: ${total.p1}.`,
+      "Um P0 permanece visível mesmo quando a nota global do setor é alta."],
+      tabela: tabelaRiscos(f, abertos.filter((r) => r.priority === "P0" || r.priority === "P1")) },
+    { titulo: "Pareto de não conformidades", tabela: { colunas: ["Requisito", "Pergunta", "Domínio", "NC", "PC", "Acumulado (%)"],
+      linhas: pp.map((p) => [p.code, p.question, p.domain_name, p.nc, p.pc, p1(p.acumulado)]) } },
+    { titulo: "Decisões necessárias", paragrafos: decisoesNecessarias(f) },
+    { titulo: "Plano 30/60/90 dias", paragrafos: linhasPlano.length ? [`Sem prazo definido: ${plano.sem_prazo.length}. Depois de 90 dias: ${plano.depois.length}.`]
+      : ["Nenhuma ação aberta com prazo nos próximos 90 dias."],
+      tabela: { colunas: ["Janela", "Ação", "Responsável", "Prazo", "Prioridade", "Status"], linhas: linhasPlano } },
+  ];
+}
+
+function tecnico(f: FonteRelatorio): Secao[] {
+  const m = f.metrics;
+  const total = somar(m.sectors);
+  const lim: string[] = [];
+  if ((cobertura(total) ?? 0) < 1) lim.push(`Cobertura incompleta (${txtPct(cobertura(total))}): itens sem resposta não entram na conformidade.`);
+  if (total.no > 0) lim.push(`${total.no} item(ns) não observado(s) (NO): são lacunas e não melhoram a nota.`);
+  if ((qualidadeEvidencia(total) ?? 0) < 0.6) lim.push(`Qualidade da evidência baixa (${txtPct(qualidadeEvidencia(total))}).`);
+  const pend = m.sectors.filter((s) => !["validated", "closed"].includes(s.status)).length;
+  if (pend) lim.push(`${pend} setor(es) sem validação factual do gestor.`);
+  if (m.evidence_pending_privacy) lim.push(`${m.evidence_pending_privacy} evidência(s) em revisão de privacidade.`);
+  const refs = [...new Map((f.referencias ?? []).filter((r) => r.reference).map((r) => [normalizar(r.reference), r])).values()];
+  return [
+    { titulo: "Método e limitações", paragrafos: [
+      "Coleta por setor (e ambiente, quando aplicável) com requisitos congelados no início do ciclo.",
+      "Status: C (2 pontos), PC (1), NC (0); NA (com justificativa) e NO (não observado) ficam fora do denominador.",
+      "Pesos por criticidade: crítica 3, alta 2, média 1, baixa 1. Conformidade ponderada = Σ(nota × peso) / Σ(2 × peso).",
+      "Risco: NPR = impacto × probabilidade × urgência. P0: risco imediato, ilegalidade grave ou NPR ≥ 80; P1: 45–79; P2: 20–44; P3: < 20.",
+      "Cobertura, conformidade, evidência, risco e maturidade são dimensões separadas; não são somadas numa nota única.",
+      ...(lim.length ? ["Limitações deste ciclo:", ...lim.map((l) => `• ${l}`)] : ["Sem limitações relevantes identificadas nos dados."]),
+    ] },
+    { titulo: "Resultados por setor", tabela: { colunas: ["Setor", "Status", ...COLS_BLOCO],
+      linhas: m.sectors.map((s) => linhaBloco(s.name, s, [SECTOR_STATUS_LABEL[s.status] ?? s.status])) } },
+    { titulo: "Resultados por domínio", tabela: { colunas: ["Domínio", ...COLS_BLOCO], linhas: m.domains.map((d) => linhaBloco(d.name, d)) } },
+    { titulo: "Evidências", paragrafos: [`Evidências em revisão de privacidade: ${m.evidence_pending_privacy}.`],
+      tabela: { colunas: ["Setor", "Itens avaliados (C/PC/NC)", "Com evidência", "NO", "Qualidade (%)"],
+        linhas: m.sectors.map((s) => [s.name, s.c + s.pc + s.nc, s.with_ev, s.no, p1(qualidadeEvidencia(s))]) } },
+    { titulo: "Referências", paragrafos: refs.length ? undefined : ["Sem referências registradas nos requisitos."],
+      tabela: { colunas: ["Requisito", "Referência"], linhas: refs.map((r) => [r.code, r.reference ?? ""]) } },
+    { titulo: "Riscos", tabela: tabelaRiscos(f, f.risks) },
+    { titulo: "Ações", tabela: tabelaAcoes(f, f.actions) },
+    { titulo: "Anexos", paragrafos: ["As evidências ficam no armazenamento privado do módulo e são abertas por link temporário no sistema; este relatório não reproduz imagens nem dados de pacientes."] },
+  ];
+}
+
+function setorial(f: FonteRelatorio): Secao[] {
+  const s = f.metrics.sectors.find((x) => x.id === f.setorId);
+  if (!s) return [{ titulo: "Setor", paragrafos: ["Escolha um setor do ciclo."] }];
+  const riscos = f.risks.filter((r) => r.cycle_sector_id === s.id);
+  const dim = dimensoes(s, { p0Abertos: Math.max(s.p0, riscos.filter((r) => riscoAberto(r) && r.priority === "P0").length),
+    p1Abertos: Math.max(s.p1, riscos.filter((r) => riscoAberto(r) && r.priority === "P1").length) }, f.limites ?? LIMITES_PADRAO);
+  const dominios = new Map(f.metrics.domains.map((d) => [d.code, d.name]));
+  const celulas = f.metrics.matrix.filter((c) => c.sector_id === s.id).map((c) => ({ ...c, nome: dominios.get(c.domain_code) ?? c.domain_code, conf: conformidade(c) }));
+  const fortes = celulas.filter((c) => c.conf !== null && c.conf >= 0.85).sort((a, b) => (b.conf ?? 0) - (a.conf ?? 0)).slice(0, 5);
+  const lacunas = celulas.filter((c) => c.nc + c.pc > 0).sort((a, b) => b.nc - a.nc || b.pc - a.pc);
+  const itens = (f.itensSetor ?? []).filter((i) => i.status === "NC" || i.status === "PC" || i.status === "NO");
+  const vals = (f.validacoes ?? []).filter((v) => v.cycle_sector_id === s.id);
+  const DEC: Record<string, string> = { accepted: "Aceite factual", contested: "Contestação", pending: "Pendência" };
+  return [
+    { titulo: `Desempenho — ${s.name}`, paragrafos: [
+      `Status: ${SECTOR_STATUS_LABEL[s.status] ?? s.status}.`,
+      `Cobertura ${txtPct(dim.cobertura)} · Conformidade ${txtPct(dim.conformidade)} · Evidência ${txtPct(dim.evidencia)} · NO ${s.no}.`,
+      `Risco: ${dim.riscoP0} P0 e ${dim.riscoP1} P1. Maturidade: nível ${dim.maturidade.nivel} — ${dim.maturidade.nome}.`],
+      tabela: { colunas: ["Setor", ...COLS_BLOCO], linhas: [linhaBloco(s.name, s)] } },
+    { titulo: "Pontos fortes", paragrafos: fortes.length ? undefined : ["Nenhum domínio com conformidade ≥ 85% ainda."],
+      tabela: { colunas: ["Domínio", "Conformidade (%)", "Itens respondidos"], linhas: fortes.map((c) => [c.nome, p1(c.conf), c.answered]) } },
+    { titulo: "Não conformidades e lacunas", paragrafos: [`Não observados (NO) no setor: ${s.no}.`],
+      tabela: itens.length
+        ? { colunas: ["Requisito", "Domínio", "Status", "Prioridade", "Achado"], linhas: itens.map((i) => [i.code, i.domain_name, i.status, i.priority ?? "", i.finding ?? ""]) }
+        : { colunas: ["Domínio", "NC", "PC", "Conformidade (%)"], linhas: lacunas.map((c) => [c.nome, c.nc, c.pc, p1(c.conf)]) } },
+    { titulo: "Riscos do setor", tabela: tabelaRiscos(f, riscos) },
+    { titulo: "Plano do gestor", tabela: tabelaAcoes(f, f.actions.filter((a) => a.cycle_sector_id === s.id)) },
+    { titulo: "Manifestação e validação", paragrafos: vals.length ? undefined : ["Sem manifestação do gestor registrada."],
+      tabela: { colunas: ["Data e hora", "Gestor", "Decisão", "Manifestação", "Pontos fortes", "Contraprova", "Ciência de P0"],
+        linhas: vals.map((v) => [new Date(v.created_at).toLocaleString("pt-BR"), pessoa(f, v.manager_id), DEC[v.decision] ?? v.decision,
+          v.statement ?? "", v.strengths ?? "", v.counter_evidence ?? "", v.p0_acknowledged ? "Sim" : "Não"]) } },
+  ];
+}
+
+export function dominiosDoRecorte(m: Metrics, tipo: keyof typeof RECORTES) {
+  return new Set(m.domains.filter((d) => RECORTES[tipo].dominio.test(normalizar(d.name))).map((d) => d.code));
+}
+
+function tematico(f: FonteRelatorio, tipo: keyof typeof RECORTES): Secao[] {
+  const m = f.metrics;
+  const rec = RECORTES[tipo];
+  const doms = dominiosDoRecorte(m, tipo);
+  const setoresExtra = new Set(rec.setor ? m.sectors.filter((s) => rec.setor!.test(normalizar(s.name))).map((s) => s.id) : []);
+  const cel = m.matrix.filter((c) => doms.has(c.domain_code) || setoresExtra.has(c.sector_id));
+  const nomeDom = new Map(m.domains.map((d) => [d.code, d.name]));
+  const nomesRecorte = new Set([...doms].map((c) => nomeDom.get(c)));
+  const total = cel.reduce((a, c) => ({ total: a.total + c.total, answered: a.answered + c.answered, pts: a.pts + c.pts, max_pts: a.max_pts + c.max_pts,
+    nc: a.nc + c.nc, pc: a.pc + c.pc, p0: a.p0 + c.p0, p1: a.p1 + c.p1 }), { total: 0, answered: 0, pts: 0, max_pts: 0, nc: 0, pc: 0, p0: 0, p1: 0 });
+  const riscos = f.dominioDoRisco ? f.risks.filter((r) => doms.has(f.dominioDoRisco![r.id]) || (r.cycle_sector_id && setoresExtra.has(r.cycle_sector_id))) : null;
+  return [
+    { titulo: "Critério do recorte", paragrafos: [
+      `Entram os domínios de ${rec.rotulo}: ${[...nomesRecorte].filter(Boolean).join(", ") || "nenhum domínio do modelo casou com a regra"}.`,
+      `Resumo do recorte: cobertura ${txtPct(cobertura(total))}, conformidade ${txtPct(conformidade(total))}, ${total.nc} NC, ${total.pc} PC, ${total.p0} P0 e ${total.p1} P1 na coleta.`] },
+    { titulo: "Conformidade por domínio", tabela: { colunas: ["Domínio", ...COLS_BLOCO],
+      linhas: m.domains.filter((d) => doms.has(d.code)).map((d) => linhaBloco(d.name, d)) } },
+    { titulo: "Setor × domínio", tabela: { colunas: ["Setor", "Domínio", "Itens", "Respondidos", "Conformidade (%)", "NC", "PC", "P0", "P1"],
+      linhas: cel.map((c) => [nomeSetor(f, c.sector_id), nomeDom.get(c.domain_code) ?? c.domain_code, c.total, c.answered, p1(conformidade(c)), c.nc, c.pc, c.p0, c.p1])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1]))) } },
+    { titulo: "Não conformidades mais frequentes", tabela: { colunas: ["Requisito", "Pergunta", "Domínio", "NC", "PC"],
+      linhas: m.pareto.filter((p) => nomesRecorte.has(p.domain_name)).map((p) => [p.code, p.question, p.domain_name, p.nc, p.pc]) } },
+    riscos ? { titulo: "Riscos do recorte", tabela: tabelaRiscos(f, riscos) }
+      : { titulo: "Riscos do recorte", paragrafos: ["Riscos sem vínculo com item não são classificados por domínio."] },
+  ];
+}
+
+function riscosP0P1(f: FonteRelatorio): Secao[] {
+  const lista = f.risks.filter((r) => r.priority === "P0" || r.priority === "P1");
+  const abertos = lista.filter(riscoAberto);
+  return [
+    { titulo: "Resumo", paragrafos: [
+      `${abertos.filter((r) => r.priority === "P0").length} P0 e ${abertos.filter((r) => r.priority === "P1").length} P1 abertos; ${lista.length - abertos.length} controlado(s)/fechado(s).`,
+      `Vencidos: ${abertos.filter((r) => r.due_date && r.due_date < f.hoje).length}. Sem responsável: ${abertos.filter((r) => !r.owner_user_id && !r.owner_name).length}.`] },
+    { titulo: "Riscos P0/P1", tabela: tabelaRiscos(f, lista) },
+    { titulo: "Itens P0/P1 na coleta por setor", tabela: { colunas: ["Setor", "Itens P0", "Itens P1"],
+      linhas: f.metrics.sectors.filter((s) => s.p0 + s.p1 > 0).map((s) => [s.name, s.p0, s.p1]) } },
+  ];
+}
+
+function acoesVencidas(f: FonteRelatorio): Secao[] {
+  const v = f.actions.filter((a) => acaoVencida(a, f.hoje))
+    .map((a) => ({ a, atraso: diasEntre(a.due_date!, f.hoje) })).sort((x, y) => y.atraso - x.atraso);
+  return [
+    { titulo: "Resumo", paragrafos: [`${v.length} ação(ões) aberta(s) com prazo vencido em ${dataBR(f.hoje)}.`] },
+    { titulo: "Ações vencidas", tabela: { colunas: ["Dias de atraso", "Prioridade", "O quê", "Setor", "Quem", "Prazo", "Status", "Progresso (%)"],
+      linhas: v.map(({ a, atraso }) => [atraso, a.priority, a.what, nomeSetor(f, a.cycle_sector_id), pessoa(f, a.who_user_id, a.who_name),
+        dataBR(a.due_date), ACTION_STATUS_LABEL[a.status] ?? a.status, a.progress]) } },
+  ];
+}
+
+function comparacao(f: FonteRelatorio): Secao[] {
+  const h = f.historico?.length ? f.historico : [{ code: f.cycle.code, name: f.cycle.name, status: f.cycle.status, metrics: f.metrics }];
+  const linhas: Celula[][] = [];
+  let anterior: number | null = null;
+  const confs: (number | null)[] = [];
+  for (const c of h) {
+    const d = dimensoesDoCiclo(c.metrics, f.limites ?? LIMITES_PADRAO, anterior);
+    confs.push(d.conformidade);
+    linhas.push([c.code, CYCLE_STATUS_LABEL[c.status] ?? c.status, p1(d.cobertura), p1(d.conformidade), p1(d.evidencia), p1(d.naoObservado),
+      d.riscoP0, d.riscoP1, c.metrics.risks.open, c.metrics.actions.effective, d.maturidade.nivel]);
+    anterior = d.conformidade;
+  }
+  const doms = new Map<string, { nome: string; ordem: number }>();
+  for (const c of h) for (const d of c.metrics.domains) if (!doms.has(d.code)) doms.set(d.code, { nome: d.name, ordem: d.order });
+  const porDominio = [...doms.entries()].sort((a, b) => a[1].ordem - b[1].ordem).map(([code, d]) =>
+    [d.nome, ...h.map((c) => { const x = c.metrics.domains.find((y) => y.code === code); return x ? p1(conformidade(x)) : null; })] as Celula[]);
+  const n = confs.length;
+  const delta = n >= 2 && confs[n - 1] !== null && confs[n - 2] !== null ? (confs[n - 1]! - confs[n - 2]!) * 100 : null;
+  return [
+    { titulo: "Evolução", paragrafos: [h.length < 2 ? "Só há um ciclo na cadeia (defina o ciclo anterior ao criar o próximo)."
+      : `Variação da conformidade em relação ao ciclo anterior: ${delta === null ? "—" : `${delta >= 0 ? "+" : ""}${delta.toFixed(1).replace(".", ",")} p.p.`}`] },
+    { titulo: "Dimensões por ciclo", tabela: { colunas: ["Ciclo", "Status", "Cobertura (%)", "Conformidade (%)", "Evidência (%)", "NO (%)", "P0", "P1",
+      "Riscos abertos", "Ações eficazes", "Maturidade (nível)"], linhas } },
+    { titulo: "Conformidade por domínio (%)", tabela: { colunas: ["Domínio", ...h.map((c) => c.code)], linhas: porDominio } },
+  ];
+}
+
+export function montarRelatorio(tipo: TipoRelatorio, f: FonteRelatorio): Documento {
+  const info = TIPOS_RELATORIO.find((t) => t.id === tipo)!;
+  const secoes = tipo === "executivo" ? executivo(f) : tipo === "tecnico" ? tecnico(f) : tipo === "setorial" ? setorial(f)
+    : tipo === "riscos_p0p1" ? riscosP0P1(f) : tipo === "acoes_vencidas" ? acoesVencidas(f) : tipo === "comparacao" ? comparacao(f)
+    : tematico(f, tipo);
+  const setor = tipo === "setorial" ? nomeSetor(f, f.setorId) : null;
+  const periodo = f.cycle.starts_on ? ` · ${dataBR(f.cycle.starts_on)} a ${dataBR(f.cycle.ends_on)}` : "";
+  const quando = f.geradoEm.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const slug = (s: string) => normalizar(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return {
+    tipo,
+    titulo: `Diagnóstico Situacional — ${info.titulo}${setor ? ` — ${setor}` : ""}`,
+    subtitulo: `${f.hospital || "Hospital"} · ciclo ${f.cycle.code} (${f.cycle.name})${periodo}`,
+    secoes,
+    rodape: `Fonte: ciclo ${f.cycle.code} · gerado em ${quando} por ${f.usuario || "usuário"} · IRASControl · sem dados de pacientes`,
+    arquivo: `diagnostico-${slug(info.titulo)}${setor ? `-${slug(setor)}` : ""}-${slug(f.cycle.code)}-${f.hoje}`,
+  };
+}
+
+/** Converte o documento em abas de planilha: "Resumo" com os textos e uma aba por tabela. */
+export function documentoParaAbas(doc: Documento): Aba[] {
+  const resumo: Celula[][] = [[doc.titulo], [doc.subtitulo], []];
+  for (const s of doc.secoes) {
+    if (!s.paragrafos?.length) continue;
+    resumo.push([s.titulo]);
+    for (const p of s.paragrafos) resumo.push([p]);
+    resumo.push([]);
+  }
+  resumo.push([doc.rodape]);
+  const abas: Aba[] = [{ nome: "Resumo", linhas: resumo, larguras: [120] }];
+  for (const s of doc.secoes) if (s.tabela) abas.push({ nome: s.titulo, linhas: [s.tabela.colunas, ...s.tabela.linhas] });
+  return abas;
+}

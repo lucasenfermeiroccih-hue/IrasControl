@@ -3,7 +3,7 @@ import {
   Pill, HandMetal, MonitorCheck, Building2, ShoppingBag, Stethoscope, FlaskConical, BarChart3,
   FolderOpen, TrendingUp, Sparkles, Tag, ArrowLeftRight, Droplets, KanbanSquare, Package,
   ClipboardList, Puzzle, ExternalLink, ShieldCheck, ShieldAlert, HardHat, History, Baby, BookOpen,
-  ChevronDown, Trophy,
+  ChevronDown, Trophy, AlertTriangle, LineChart, ListChecks, Settings2, Smartphone, SearchCheck,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Icone3D } from "@/components/Icone3D";
@@ -105,7 +105,7 @@ const publicSections = [
 /** Tom (matiz HSL) dos ícones 3D por seção do menu. */
 const MATIZ_SECAO: Record<string, number> = {
   Geral: 158, Auditorias: 199, Monitoramento: 346, Dashboards: 262, "Investigação": 24, "Relatórios": 42,
-Qualidade: 142, Ferramentas: 222, "Notificações ANVISA": 0, IA: 286,
+Qualidade: 142, Ferramentas: 222, "Diagnóstico Situacional": 174, "Notificações ANVISA": 0, IA: 286,
   Admin: 215, Conta: 215,
 };
 
@@ -224,9 +224,26 @@ export function AppSidebar() {
     ],
   };
 
+  // Diagnóstico Situacional instalado ganha seção própria com o submenu
+  const diagnosticoInstalado = installedTools.some((t) => t.tool_id === "diagnostico-situacional");
+  const diagnosticoSection = {
+    label: "Diagnóstico Situacional",
+    items: [
+      { title: "Visão geral", url: "/diagnostico-situacional", icon: LineChart },
+      { title: "Ciclos", url: "/diagnostico-situacional/ciclos", icon: ClipboardCheck },
+      { title: "Coleta em campo", url: "/diagnostico-situacional/coleta", icon: Smartphone },
+      { title: "Revisão técnica", url: "/diagnostico-situacional/revisao", icon: SearchCheck },
+      { title: "Riscos", url: "/diagnostico-situacional/riscos", icon: AlertTriangle },
+      { title: "Planos de ação", url: "/diagnostico-situacional/planos", icon: ListChecks },
+      { title: "Relatórios", url: "/diagnostico-situacional/relatorios", icon: FileText },
+      { title: "Modelos e checklists", url: "/diagnostico-situacional/modelos", icon: FolderOpen },
+      { title: "Configurações", url: "/diagnostico-situacional/configuracoes", icon: Settings2 },
+    ],
+  };
+
   const toolsSection = {
     label: "Ferramentas",
-    items: installedTools.map((tool) => ({
+    items: installedTools.filter((t) => t.tool_id !== "diagnostico-situacional").map((tool) => ({
       title: tool.name,
       url: tool.route,
       icon: SIDEBAR_ICON_MAP[tool.icon_name] ?? Package,
@@ -246,6 +263,7 @@ export function AppSidebar() {
     const labels = [
       ...publicSections.map((s) => s.label),
       qualitySection.label,
+      diagnosticoSection.label,
       toolsSection.label,
       anvisaSection.label,
       ...iaSections.map((s) => s.label),
@@ -281,7 +299,7 @@ export function AppSidebar() {
               {section.items.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild isActive={location.pathname === item.url} tooltip={item.title} className="h-9 group-data-[collapsible=icon]:!p-1">
-                    <NavLink to={item.url} className="group/nav relative rounded-lg transition-colors duration-200 hover:bg-sidebar-accent/60" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium shadow-[inset_2px_0_0_hsl(var(--sidebar-primary)),0_0_18px_-6px_hsl(var(--sidebar-primary)/0.45)]">
+                    <NavLink to={item.url} end={item.url === "/diagnostico-situacional"} className="group/nav relative rounded-lg transition-colors duration-200 hover:bg-sidebar-accent/60" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium shadow-[inset_2px_0_0_hsl(var(--sidebar-primary)),0_0_18px_-6px_hsl(var(--sidebar-primary)/0.45)]">
                       <Icone3D icon={item.icon} matiz={MATIZ_SECAO[section.label] ?? 158} ativo={location.pathname === item.url} className="mr-1" />
                       {!collapsed && <span>{item.title}</span>}
                     </NavLink>
@@ -361,6 +379,9 @@ export function AppSidebar() {
 
         {/* Qualidade — acima de IA */}
         {renderSection(qualitySection)}
+
+        {/* Diagnóstico Situacional (quando instalado) */}
+        {diagnosticoInstalado && renderSection(diagnosticoSection)}
 
         {/* Ferramentas instaladas */}
         {toolsSection.items.length > 0 && renderSection(toolsSection)}
