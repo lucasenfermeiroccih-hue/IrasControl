@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.4"
   }
   public: {
     Tables: {
@@ -26,6 +26,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string | null
@@ -81,6 +82,7 @@ export type Database = {
           who: string | null
           why: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string | null
@@ -166,6 +168,7 @@ export type Database = {
           who: string
           why: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id?: string | null
@@ -223,6 +226,7 @@ export type Database = {
           role: string
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -258,6 +262,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           agent_name: string
@@ -295,6 +300,117 @@ export type Database = {
           },
         ]
       }
+      alertas_config: {
+        Row: {
+          hospital_id: string
+          regras: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          hospital_id: string
+          regras?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          hospital_id?: string
+          regras?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alertas_config_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alertas_config_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      alertas_tratativas: {
+        Row: {
+          alerta_chave: string
+          created_at: string
+          gravidade: string
+          hospital_id: string
+          id: string
+          local: string | null
+          observacao: string | null
+          origem: string
+          paciente_id: string | null
+          status: string
+          tipo: string
+          titulo: string
+          user_id: string | null
+          user_nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alerta_chave: string
+          created_at?: string
+          gravidade: string
+          hospital_id: string
+          id?: string
+          local?: string | null
+          observacao?: string | null
+          origem: string
+          paciente_id?: string | null
+          status: string
+          tipo: string
+          titulo: string
+          user_id?: string | null
+          user_nome?: string | null
+        }
+        Update: {
+          alerta_chave?: string
+          created_at?: string
+          gravidade?: string
+          hospital_id?: string
+          id?: string
+          local?: string | null
+          observacao?: string | null
+          origem?: string
+          paciente_id?: string | null
+          status?: string
+          tipo?: string
+          titulo?: string
+          user_id?: string | null
+          user_nome?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alertas_tratativas_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alertas_tratativas_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alertas_tratativas_paciente_id_fkey"
+            columns: ["paciente_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       alerts: {
         Row: {
           acknowledged_at: string | null
@@ -313,6 +429,7 @@ export type Database = {
           triggered_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           acknowledged_by?: string | null
@@ -383,7 +500,7 @@ export type Database = {
           ai_content: string | null
           created_at: string
           created_by: string | null
-          filters: Json
+          filters: NonNullable<Json>
           hospital_id: string
           id: string
           period_end: string | null
@@ -391,15 +508,16 @@ export type Database = {
           period_start: string | null
           report_type: string
           resistance_rate: number | null
-          summary: Json
+          summary: NonNullable<Json>
           total_exams: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_content?: string | null
           created_at?: string
           created_by?: string | null
-          filters?: Json
+          filters?: NonNullable<Json>
           hospital_id: string
           id?: string
           period_end?: string | null
@@ -407,7 +525,7 @@ export type Database = {
           period_start?: string | null
           report_type: string
           resistance_rate?: number | null
-          summary?: Json
+          summary?: NonNullable<Json>
           total_exams?: number
           updated_at?: string
         }
@@ -415,7 +533,7 @@ export type Database = {
           ai_content?: string | null
           created_at?: string
           created_by?: string | null
-          filters?: Json
+          filters?: NonNullable<Json>
           hospital_id?: string
           id?: string
           period_end?: string | null
@@ -423,7 +541,7 @@ export type Database = {
           period_start?: string | null
           report_type?: string
           resistance_rate?: number | null
-          summary?: Json
+          summary?: NonNullable<Json>
           total_exams?: number
           updated_at?: string
         }
@@ -440,6 +558,7 @@ export type Database = {
           sensitivity: string
           sir_category: string | null
         }
+        ComputedFields: never
         Insert: {
           antibiotic: string
           created_at?: string
@@ -494,6 +613,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dose?: string | null
@@ -557,6 +677,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           notify_email?: boolean
           notify_push?: boolean
@@ -582,6 +703,7 @@ export type Database = {
           question: string
           status: Database["public"]["Enums"]["audit_item_status"]
         }
+        ComputedFields: never
         Insert: {
           audit_id: string
           category?: string | null
@@ -629,6 +751,7 @@ export type Database = {
           total_items: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audit_date?: string
           audit_type: Database["public"]["Enums"]["audit_type"]
@@ -686,6 +809,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           case_id: string
@@ -718,6 +842,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -746,6 +871,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           column_id: string
           created_at?: string
@@ -781,7 +907,7 @@ export type Database = {
       correcoes_qualidade_dado: {
         Row: {
           acao: string
-          estado_anterior: Json
+          estado_anterior: NonNullable<Json>
           estado_novo: Json | null
           executado_em: string
           executado_por: string
@@ -791,9 +917,10 @@ export type Database = {
           registro_id: string | null
           tabela: string
         }
+        ComputedFields: never
         Insert: {
           acao: string
-          estado_anterior: Json
+          estado_anterior: NonNullable<Json>
           estado_novo?: Json | null
           executado_em?: string
           executado_por?: string
@@ -805,7 +932,7 @@ export type Database = {
         }
         Update: {
           acao?: string
-          estado_anterior?: Json
+          estado_anterior?: NonNullable<Json>
           estado_novo?: Json | null
           executado_em?: string
           executado_por?: string
@@ -835,6 +962,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           company?: string
           created_at?: string
@@ -902,6 +1030,7 @@ export type Database = {
           total_mg: number
           valor_ab: number | null
         }
+        ComputedFields: never
         Insert: {
           antimicrobiano_id: number
           apresentacao: string
@@ -951,11 +1080,12 @@ export type Database = {
           hospital_id: string
           id: string
           mes_vigilancia: string
-          paciente_dia: Json
+          paciente_dia: NonNullable<Json>
           profissional: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano_vigilancia: number
           compilado_utis?: number
@@ -964,7 +1094,7 @@ export type Database = {
           hospital_id: string
           id?: string
           mes_vigilancia: string
-          paciente_dia?: Json
+          paciente_dia?: NonNullable<Json>
           profissional: string
           updated_at?: string
           user_id: string
@@ -977,7 +1107,7 @@ export type Database = {
           hospital_id?: string
           id?: string
           mes_vigilancia?: string
-          paciente_dia?: Json
+          paciente_dia?: NonNullable<Json>
           profissional?: string
           updated_at?: string
           user_id?: string
@@ -992,6 +1122,1744 @@ export type Database = {
           },
           {
             foreignKeyName: "ddd_records_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_action_plans: {
+        Row: {
+          completion_evidence: string | null
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          cycle_sector_id: string | null
+          due_date: string | null
+          effectiveness_check: string | null
+          effectiveness_result: string | null
+          estimated_cost: number | null
+          hospital_id: string
+          how: string | null
+          id: string
+          indicator: string | null
+          priority: string
+          problem_cause: string | null
+          progress: number
+          residual_risk: string | null
+          response_id: string | null
+          risk_id: string | null
+          source_id: string | null
+          source_module: string
+          status: string
+          target: string | null
+          updated_at: string
+          verified_at: string | null
+          verified_by: string | null
+          what: string
+          where_text: string | null
+          who_name: string | null
+          who_user_id: string | null
+          why: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          completion_evidence?: string | null
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          cycle_sector_id?: string | null
+          due_date?: string | null
+          effectiveness_check?: string | null
+          effectiveness_result?: string | null
+          estimated_cost?: number | null
+          hospital_id: string
+          how?: string | null
+          id?: string
+          indicator?: string | null
+          priority?: string
+          problem_cause?: string | null
+          progress?: number
+          residual_risk?: string | null
+          response_id?: string | null
+          risk_id?: string | null
+          source_id?: string | null
+          source_module?: string
+          status?: string
+          target?: string | null
+          updated_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          what: string
+          where_text?: string | null
+          who_name?: string | null
+          who_user_id?: string | null
+          why?: string | null
+        }
+        Update: {
+          completion_evidence?: string | null
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          cycle_sector_id?: string | null
+          due_date?: string | null
+          effectiveness_check?: string | null
+          effectiveness_result?: string | null
+          estimated_cost?: number | null
+          hospital_id?: string
+          how?: string | null
+          id?: string
+          indicator?: string | null
+          priority?: string
+          problem_cause?: string | null
+          progress?: number
+          residual_risk?: string | null
+          response_id?: string | null
+          risk_id?: string | null
+          source_id?: string | null
+          source_module?: string
+          status?: string
+          target?: string | null
+          updated_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          what?: string
+          where_text?: string | null
+          who_name?: string | null
+          who_user_id?: string | null
+          why?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_action_plans_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_plans_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_plans_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_plans_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_plans_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_responses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_plans_risk_id_fkey"
+            columns: ["risk_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_risks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_action_updates: {
+        Row: {
+          action_id: string
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          hospital_id: string
+          id: string
+          note: string | null
+          progress: number | null
+          status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action_id: string
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          hospital_id: string
+          id?: string
+          note?: string | null
+          progress?: number | null
+          status?: string | null
+        }
+        Update: {
+          action_id?: string
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          hospital_id?: string
+          id?: string
+          note?: string | null
+          progress?: number | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_action_updates_action_id_fkey"
+            columns: ["action_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_action_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_updates_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_updates_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_action_updates_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          created_at: string
+          cycle_id: string
+          cycle_sector_id: string | null
+          evidence_id: string | null
+          hospital_id: string
+          id: string
+          kind: string
+          message: string
+          response_id: string | null
+          risk_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          created_at?: string
+          cycle_id: string
+          cycle_sector_id?: string | null
+          evidence_id?: string | null
+          hospital_id: string
+          id?: string
+          kind: string
+          message: string
+          response_id?: string | null
+          risk_id?: string | null
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          created_at?: string
+          cycle_id?: string
+          cycle_sector_id?: string | null
+          evidence_id?: string | null
+          hospital_id?: string
+          id?: string
+          kind?: string
+          message?: string
+          response_id?: string | null
+          risk_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_alerts_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_alerts_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_alerts_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_evidences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_alerts_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_alerts_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_alerts_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_responses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_alerts_risk_id_fkey"
+            columns: ["risk_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_risks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_applicability_groups: {
+        Row: {
+          code: string
+          description: string | null
+          id: string
+          rule: NonNullable<Json>
+          template_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          description?: string | null
+          id?: string
+          rule?: NonNullable<Json>
+          template_id: string
+        }
+        Update: {
+          code?: string
+          description?: string | null
+          id?: string
+          rule?: NonNullable<Json>
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_applicability_groups_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_audit_log: {
+        Row: {
+          action: string
+          actor: string | null
+          changed: Json | null
+          created_at: string
+          cycle_id: string | null
+          entity: string
+          entity_id: string | null
+          hospital_id: string
+          id: number
+          previous: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor?: string | null
+          changed?: Json | null
+          created_at?: string
+          cycle_id?: string | null
+          entity: string
+          entity_id?: string | null
+          hospital_id: string
+          id?: never
+          previous?: Json | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          changed?: Json | null
+          created_at?: string
+          cycle_id?: string | null
+          entity?: string
+          entity_id?: string | null
+          hospital_id?: string
+          id?: never
+          previous?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_audit_log_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_audit_log_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_comments: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          deleted_at: string | null
+          entity_id: string
+          entity_type: string
+          hospital_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          deleted_at?: string | null
+          entity_id: string
+          entity_type: string
+          hospital_id: string
+          id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          deleted_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          hospital_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_comments_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_comments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_comments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_cycle_environments: {
+        Row: {
+          created_at: string
+          cycle_id: string
+          cycle_sector_id: string
+          environment_type: string
+          hospital_id: string
+          id: string
+          name: string
+          notes: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          cycle_id: string
+          cycle_sector_id: string
+          environment_type: string
+          hospital_id: string
+          id?: string
+          name: string
+          notes?: string | null
+        }
+        Update: {
+          created_at?: string
+          cycle_id?: string
+          cycle_sector_id?: string
+          environment_type?: string
+          hospital_id?: string
+          id?: string
+          name?: string
+          notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_cycle_environments_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_environments_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_environments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_environments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_cycle_members: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          cycle_sector_id: string | null
+          hospital_id: string
+          id: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          cycle_sector_id?: string | null
+          hospital_id: string
+          id?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          cycle_sector_id?: string | null
+          hospital_id?: string
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_cycle_members_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_members_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_members_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_members_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_cycle_requirements: {
+        Row: {
+          applicability_code: string | null
+          code: string
+          criticality: string
+          cycle_id: string
+          domain_code: string
+          domain_name: string
+          domain_order: number
+          evidence_required: boolean
+          expected_evidence: string | null
+          hospital_id: string
+          how_to_verify: string | null
+          id: string
+          layer: string
+          method: string | null
+          order_index: number
+          question: string
+          reference: string | null
+          requirement_id: string | null
+          rule: NonNullable<Json>
+          subdomain: string | null
+          weight: number
+        }
+        ComputedFields: never
+        Insert: {
+          applicability_code?: string | null
+          code: string
+          criticality: string
+          cycle_id: string
+          domain_code: string
+          domain_name: string
+          domain_order?: number
+          evidence_required?: boolean
+          expected_evidence?: string | null
+          hospital_id: string
+          how_to_verify?: string | null
+          id?: string
+          layer?: string
+          method?: string | null
+          order_index?: number
+          question: string
+          reference?: string | null
+          requirement_id?: string | null
+          rule?: NonNullable<Json>
+          subdomain?: string | null
+          weight: number
+        }
+        Update: {
+          applicability_code?: string | null
+          code?: string
+          criticality?: string
+          cycle_id?: string
+          domain_code?: string
+          domain_name?: string
+          domain_order?: number
+          evidence_required?: boolean
+          expected_evidence?: string | null
+          hospital_id?: string
+          how_to_verify?: string | null
+          id?: string
+          layer?: string
+          method?: string | null
+          order_index?: number
+          question?: string
+          reference?: string | null
+          requirement_id?: string | null
+          rule?: NonNullable<Json>
+          subdomain?: string | null
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_cycle_requirements_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_requirements_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_requirements_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_requirements_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_cycle_sectors: {
+        Row: {
+          closed_at: string | null
+          code: string
+          created_at: string
+          cycle_id: string
+          environmental_class: string | null
+          hospital_id: string
+          id: string
+          is_pilot: boolean
+          macrogroup: string | null
+          name: string
+          p0_ack_at: string | null
+          p0_ack_by: string | null
+          p0_ack_note: string | null
+          scheduled_on: string | null
+          sector_id: string | null
+          services: string[]
+          status: string
+          tags: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          code: string
+          created_at?: string
+          cycle_id: string
+          environmental_class?: string | null
+          hospital_id: string
+          id?: string
+          is_pilot?: boolean
+          macrogroup?: string | null
+          name: string
+          p0_ack_at?: string | null
+          p0_ack_by?: string | null
+          p0_ack_note?: string | null
+          scheduled_on?: string | null
+          sector_id?: string | null
+          services?: string[]
+          status?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          code?: string
+          created_at?: string
+          cycle_id?: string
+          environmental_class?: string | null
+          hospital_id?: string
+          id?: string
+          is_pilot?: boolean
+          macrogroup?: string | null
+          name?: string
+          p0_ack_at?: string | null
+          p0_ack_by?: string | null
+          p0_ack_note?: string | null
+          scheduled_on?: string | null
+          sector_id?: string | null
+          services?: string[]
+          status?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_cycle_sectors_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_sectors_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_sectors_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycle_sectors_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "sectors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_cycles: {
+        Row: {
+          activated_at: string | null
+          closed_at: string | null
+          closed_by: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          ends_on: string | null
+          hospital_id: string
+          id: string
+          name: string
+          objective: string | null
+          previous_cycle_id: string | null
+          sampling: NonNullable<Json>
+          schedule: NonNullable<Json>
+          settings: NonNullable<Json>
+          shifts: string[]
+          starts_on: string | null
+          status: string
+          template_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_on?: string | null
+          hospital_id: string
+          id?: string
+          name: string
+          objective?: string | null
+          previous_cycle_id?: string | null
+          sampling?: NonNullable<Json>
+          schedule?: NonNullable<Json>
+          settings?: NonNullable<Json>
+          shifts?: string[]
+          starts_on?: string | null
+          status?: string
+          template_id: string
+          updated_at?: string
+        }
+        Update: {
+          activated_at?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_on?: string | null
+          hospital_id?: string
+          id?: string
+          name?: string
+          objective?: string | null
+          previous_cycle_id?: string | null
+          sampling?: NonNullable<Json>
+          schedule?: NonNullable<Json>
+          settings?: NonNullable<Json>
+          shifts?: string[]
+          starts_on?: string | null
+          status?: string
+          template_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_cycles_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycles_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycles_previous_cycle_id_fkey"
+            columns: ["previous_cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_cycles_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_domains: {
+        Row: {
+          code: string
+          id: string
+          name: string
+          order_index: number
+          template_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          id?: string
+          name: string
+          order_index?: number
+          template_id: string
+        }
+        Update: {
+          code?: string
+          id?: string
+          name?: string
+          order_index?: number
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_domains_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_evidences: {
+        Row: {
+          contains_personal_data: boolean
+          created_at: string
+          cycle_id: string
+          cycle_sector_id: string
+          deleted_at: string | null
+          deleted_by: string | null
+          description: string | null
+          file_name: string | null
+          hospital_id: string
+          id: string
+          kind: string
+          mime_type: string | null
+          privacy_status: string
+          response_id: string
+          sha256: string | null
+          size_bytes: number | null
+          storage_path: string | null
+          uploaded_by: string | null
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          contains_personal_data?: boolean
+          created_at?: string
+          cycle_id: string
+          cycle_sector_id: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          description?: string | null
+          file_name?: string | null
+          hospital_id: string
+          id?: string
+          kind: string
+          mime_type?: string | null
+          privacy_status?: string
+          response_id: string
+          sha256?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          uploaded_by?: string | null
+          url?: string | null
+        }
+        Update: {
+          contains_personal_data?: boolean
+          created_at?: string
+          cycle_id?: string
+          cycle_sector_id?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          description?: string | null
+          file_name?: string | null
+          hospital_id?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          privacy_status?: string
+          response_id?: string
+          sha256?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          uploaded_by?: string | null
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_evidences_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_evidences_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_evidences_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_evidences_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_evidences_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_module_installations: {
+        Row: {
+          hospital_id: string
+          id: string
+          installed_at: string
+          installed_by: string | null
+          is_active: boolean
+          settings: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          hospital_id: string
+          id?: string
+          installed_at?: string
+          installed_by?: string | null
+          is_active?: boolean
+          settings?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          hospital_id?: string
+          id?: string
+          installed_at?: string
+          installed_by?: string | null
+          is_active?: boolean
+          settings?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_module_installations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_module_installations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_requirements: {
+        Row: {
+          applicability_code: string | null
+          code: string
+          criticality: string
+          domain_id: string
+          evidence_required: boolean
+          expected_evidence: string | null
+          how_to_verify: string | null
+          id: string
+          is_active: boolean
+          layer: string
+          method: string | null
+          order_index: number
+          question: string
+          reference: string | null
+          rule: Json | null
+          subdomain: string | null
+          template_id: string
+          weight: number
+        }
+        ComputedFields: never
+        Insert: {
+          applicability_code?: string | null
+          code: string
+          criticality: string
+          domain_id: string
+          evidence_required?: boolean
+          expected_evidence?: string | null
+          how_to_verify?: string | null
+          id?: string
+          is_active?: boolean
+          layer?: string
+          method?: string | null
+          order_index?: number
+          question: string
+          reference?: string | null
+          rule?: Json | null
+          subdomain?: string | null
+          template_id: string
+          weight: number
+        }
+        Update: {
+          applicability_code?: string | null
+          code?: string
+          criticality?: string
+          domain_id?: string
+          evidence_required?: boolean
+          expected_evidence?: string | null
+          how_to_verify?: string | null
+          id?: string
+          is_active?: boolean
+          layer?: string
+          method?: string | null
+          order_index?: number
+          question?: string
+          reference?: string | null
+          rule?: Json | null
+          subdomain?: string | null
+          template_id?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_requirements_domain_id_fkey"
+            columns: ["domain_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_domains"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_requirements_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_responses: {
+        Row: {
+          answered_at: string | null
+          answered_by: string | null
+          created_at: string
+          cycle_environment_id: string | null
+          cycle_id: string
+          cycle_requirement_id: string
+          cycle_sector_id: string
+          finding: string | null
+          hospital_id: string
+          id: string
+          immediate_action: string | null
+          immediate_risk: boolean
+          immediate_risk_justification: string | null
+          impact: number | null
+          last_mutation_id: string | null
+          na_justification: string | null
+          npr: number | null
+          priority: string | null
+          probability: number | null
+          review_comment: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shift: string | null
+          state: string
+          status: string | null
+          submitted_at: string | null
+          updated_at: string
+          urgency: number | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string | null
+          answered_by?: string | null
+          created_at?: string
+          cycle_environment_id?: string | null
+          cycle_id: string
+          cycle_requirement_id: string
+          cycle_sector_id: string
+          finding?: string | null
+          hospital_id: string
+          id?: string
+          immediate_action?: string | null
+          immediate_risk?: boolean
+          immediate_risk_justification?: string | null
+          impact?: number | null
+          last_mutation_id?: string | null
+          na_justification?: string | null
+          npr?: never
+          priority?: string | null
+          probability?: number | null
+          review_comment?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shift?: string | null
+          state?: string
+          status?: string | null
+          submitted_at?: string | null
+          updated_at?: string
+          urgency?: number | null
+          version?: number
+        }
+        Update: {
+          answered_at?: string | null
+          answered_by?: string | null
+          created_at?: string
+          cycle_environment_id?: string | null
+          cycle_id?: string
+          cycle_requirement_id?: string
+          cycle_sector_id?: string
+          finding?: string | null
+          hospital_id?: string
+          id?: string
+          immediate_action?: string | null
+          immediate_risk?: boolean
+          immediate_risk_justification?: string | null
+          impact?: number | null
+          last_mutation_id?: string | null
+          na_justification?: string | null
+          npr?: never
+          priority?: string | null
+          probability?: number | null
+          review_comment?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shift?: string | null
+          state?: string
+          status?: string | null
+          submitted_at?: string | null
+          updated_at?: string
+          urgency?: number | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_responses_cycle_environment_id_fkey"
+            columns: ["cycle_environment_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_environments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_responses_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_responses_cycle_requirement_id_fkey"
+            columns: ["cycle_requirement_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_requirements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_responses_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_responses_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_responses_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          cycle_id: string
+          decision: string
+          hospital_id: string
+          id: string
+          justification: string | null
+          new_status: string | null
+          previous_status: string | null
+          response_id: string
+          reviewer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          cycle_id: string
+          decision: string
+          hospital_id: string
+          id?: string
+          justification?: string | null
+          new_status?: string | null
+          previous_status?: string | null
+          response_id: string
+          reviewer_id?: string | null
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          cycle_id?: string
+          decision?: string
+          hospital_id?: string
+          id?: string
+          justification?: string | null
+          new_status?: string | null
+          previous_status?: string | null
+          response_id?: string
+          reviewer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_reviews_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_reviews_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_reviews_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_reviews_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_risks: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          cycle_id: string
+          cycle_requirement_id: string | null
+          cycle_sector_id: string | null
+          description: string | null
+          due_date: string | null
+          evidence_id: string | null
+          hospital_id: string
+          id: string
+          immediate_barrier: string | null
+          immediate_risk: boolean
+          immediate_risk_justification: string | null
+          impact: number
+          npr: number | null
+          owner_name: string | null
+          owner_user_id: string | null
+          priority: string
+          probability: number
+          residual_impact: number | null
+          residual_npr: number | null
+          residual_probability: number | null
+          residual_urgency: number | null
+          response_id: string | null
+          status: string
+          title: string
+          updated_at: string
+          urgency: number
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          cycle_id: string
+          cycle_requirement_id?: string | null
+          cycle_sector_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          evidence_id?: string | null
+          hospital_id: string
+          id?: string
+          immediate_barrier?: string | null
+          immediate_risk?: boolean
+          immediate_risk_justification?: string | null
+          impact: number
+          npr?: never
+          owner_name?: string | null
+          owner_user_id?: string | null
+          priority?: string
+          probability: number
+          residual_impact?: number | null
+          residual_npr?: never
+          residual_probability?: number | null
+          residual_urgency?: number | null
+          response_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          urgency: number
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          cycle_id?: string
+          cycle_requirement_id?: string | null
+          cycle_sector_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          evidence_id?: string | null
+          hospital_id?: string
+          id?: string
+          immediate_barrier?: string | null
+          immediate_risk?: boolean
+          immediate_risk_justification?: string | null
+          impact?: number
+          npr?: never
+          owner_name?: string | null
+          owner_user_id?: string | null
+          priority?: string
+          probability?: number
+          residual_impact?: number | null
+          residual_npr?: never
+          residual_probability?: number | null
+          residual_urgency?: number | null
+          response_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          urgency?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_risks_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_risks_cycle_requirement_id_fkey"
+            columns: ["cycle_requirement_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_requirements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_risks_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_risks_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_evidences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_risks_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_risks_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_risks_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_responses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_sync_mutations: {
+        Row: {
+          applied_at: string
+          entity_id: string | null
+          hospital_id: string
+          kind: string
+          mutation_id: string
+          result: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string
+          entity_id?: string | null
+          hospital_id: string
+          kind: string
+          mutation_id: string
+          result: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          applied_at?: string
+          entity_id?: string | null
+          hospital_id?: string
+          kind?: string
+          mutation_id?: string
+          result?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_sync_mutations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_sync_mutations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_template_sectors: {
+        Row: {
+          code: string
+          environmental_class: string | null
+          id: string
+          macrogroup: string | null
+          name: string
+          order_index: number
+          source_note: string | null
+          tags: string[]
+          template_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          environmental_class?: string | null
+          id?: string
+          macrogroup?: string | null
+          name: string
+          order_index?: number
+          source_note?: string | null
+          tags?: string[]
+          template_id: string
+        }
+        Update: {
+          code?: string
+          environmental_class?: string | null
+          id?: string
+          macrogroup?: string | null
+          name?: string
+          order_index?: number
+          source_note?: string | null
+          tags?: string[]
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_template_sectors_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_templates: {
+        Row: {
+          based_on_template_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          hospital_id: string | null
+          id: string
+          name: string
+          published_at: string | null
+          published_by: string | null
+          source: string | null
+          status: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          based_on_template_id?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          hospital_id?: string | null
+          id?: string
+          name: string
+          published_at?: string | null
+          published_by?: string | null
+          source?: string | null
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          based_on_template_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          hospital_id?: string | null
+          id?: string
+          name?: string
+          published_at?: string | null
+          published_by?: string | null
+          source?: string | null
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_templates_based_on_template_id_fkey"
+            columns: ["based_on_template_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_templates_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_templates_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals_summary"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      diagnosis_validations: {
+        Row: {
+          counter_evidence: string | null
+          created_at: string
+          cycle_id: string
+          cycle_sector_id: string
+          decision: string
+          hospital_id: string
+          id: string
+          manager_id: string | null
+          p0_acknowledged: boolean
+          statement: string | null
+          strengths: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          counter_evidence?: string | null
+          created_at?: string
+          cycle_id: string
+          cycle_sector_id: string
+          decision: string
+          hospital_id: string
+          id?: string
+          manager_id?: string | null
+          p0_acknowledged?: boolean
+          statement?: string | null
+          strengths?: string | null
+        }
+        Update: {
+          counter_evidence?: string | null
+          created_at?: string
+          cycle_id?: string
+          cycle_sector_id?: string
+          decision?: string
+          hospital_id?: string
+          id?: string
+          manager_id?: string | null
+          p0_acknowledged?: boolean
+          statement?: string | null
+          strengths?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnosis_validations_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_validations_cycle_sector_id_fkey"
+            columns: ["cycle_sector_id"]
+            isOneToOne: false
+            referencedRelation: "diagnosis_cycle_sectors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_validations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnosis_validations_hospital_id_fkey"
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals_summary"
@@ -1014,6 +2882,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campos?: number
           categoria?: string
@@ -1063,15 +2932,16 @@ export type Database = {
         Row: {
           conquistas: Json | null
           hospital_id: string
-          pontos: Json
+          pontos: NonNullable<Json>
           ranking_ativo: boolean
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           conquistas?: Json | null
           hospital_id: string
-          pontos?: Json
+          pontos?: NonNullable<Json>
           ranking_ativo?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -1079,7 +2949,7 @@ export type Database = {
         Update: {
           conquistas?: Json | null
           hospital_id?: string
-          pontos?: Json
+          pontos?: NonNullable<Json>
           ranking_ativo?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -1090,6 +2960,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: true
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gamificacao_config_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals_summary"
             referencedColumns: ["id"]
           },
         ]
@@ -1104,6 +2981,7 @@ export type Database = {
           logo_type: string
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -1150,6 +3028,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -1196,6 +3075,7 @@ export type Database = {
           is_active: boolean | null
           tool_id: string
         }
+        ComputedFields: never
         Insert: {
           hospital_id: string
           id?: string
@@ -1231,6 +3111,7 @@ export type Database = {
           is_primary_admin: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -1284,7 +3165,7 @@ export type Database = {
           id: string
           name: string
           neighborhood: string | null
-          notification_settings: Json
+          notification_settings: NonNullable<Json>
           short_name: string | null
           state: string | null
           status: Database["public"]["Enums"]["hospital_status"]
@@ -1292,6 +3173,7 @@ export type Database = {
           updated_at: string
           zip_code: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           bed_count?: number | null
@@ -1304,7 +3186,7 @@ export type Database = {
           id?: string
           name: string
           neighborhood?: string | null
-          notification_settings?: Json
+          notification_settings?: NonNullable<Json>
           short_name?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["hospital_status"]
@@ -1324,7 +3206,7 @@ export type Database = {
           id?: string
           name?: string
           neighborhood?: string | null
-          notification_settings?: Json
+          notification_settings?: NonNullable<Json>
           short_name?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["hospital_status"]
@@ -1348,6 +3230,7 @@ export type Database = {
           product_id: string | null
           reference_month: string | null
         }
+        ComputedFields: never
         Insert: {
           abc_class: string
           accumulated_pct?: number | null
@@ -1413,6 +3296,7 @@ export type Database = {
           template_item_id: string | null
           weight: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           deadline?: string | null
@@ -1474,6 +3358,7 @@ export type Database = {
           sector_name: string
           template_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_plan_generated?: boolean | null
           audit_date?: string | null
@@ -1537,6 +3422,7 @@ export type Database = {
           template_id: string | null
           weight: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description: string
@@ -1572,6 +3458,7 @@ export type Database = {
           is_active: boolean | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           audit_type: string
           created_at?: string | null
@@ -1624,6 +3511,7 @@ export type Database = {
           status: string | null
           supervisor_name: string | null
         }
+        ComputedFields: never
         Insert: {
           actual_time?: string | null
           cleaning_type: string
@@ -1698,6 +3586,7 @@ export type Database = {
           shift: string | null
           supervisor_name: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean | null
           cleaning_type: string
@@ -1759,6 +3648,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: string
           consumo_alcool_ml?: number
@@ -1836,6 +3726,7 @@ export type Database = {
           soap_dispensers_working: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           action_status?: string | null
           alcohol_dispensers_total?: number | null
@@ -1916,6 +3807,7 @@ export type Database = {
           target_days: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           alert_window_days?: number | null
           cmm_months?: number | null
@@ -1968,6 +3860,7 @@ export type Database = {
           total_consumed: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -2028,6 +3921,7 @@ export type Database = {
           status: string | null
           technical_suggested_qty: number | null
         }
+        ComputedFields: never
         Insert: {
           approver_id?: string | null
           auto_justification?: string | null
@@ -2087,6 +3981,7 @@ export type Database = {
           submitted_by: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_by?: string | null
           created_at?: string | null
@@ -2146,6 +4041,7 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           corrective_action?: string | null
@@ -2214,6 +4110,7 @@ export type Database = {
           title: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -2277,6 +4174,7 @@ export type Database = {
           unit: string | null
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           batch?: string | null
           created_at?: string | null
@@ -2336,6 +4234,7 @@ export type Database = {
           id: string
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_by?: string | null
           created_at?: string | null
@@ -2387,6 +4286,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -2444,6 +4344,7 @@ export type Database = {
           unit_cost: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           abc_class?: string | null
           category: string
@@ -2537,6 +4438,7 @@ export type Database = {
           suggested_purchase: number | null
           target_stock_25d: number | null
         }
+        ComputedFields: never
         Insert: {
           abc_class?: string | null
           cmd?: number | null
@@ -2609,6 +4511,7 @@ export type Database = {
           status: string | null
           suggested_qty: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -2663,6 +4566,7 @@ export type Database = {
           shift: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -2720,6 +4624,7 @@ export type Database = {
           reason: string
           responsible_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -2781,6 +4686,7 @@ export type Database = {
           supplier_id: string | null
           total_value: number | null
         }
+        ComputedFields: never
         Insert: {
           approved_by?: string | null
           created_at?: string | null
@@ -2846,6 +4752,7 @@ export type Database = {
           status: string | null
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           batch?: string | null
           created_at?: string | null
@@ -2902,6 +4809,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -2947,6 +4855,7 @@ export type Database = {
           reference_type: string | null
           sector_name: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -3009,6 +4918,7 @@ export type Database = {
           name: string
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           cnpj?: string | null
           contact?: string | null
@@ -3051,26 +4961,27 @@ export type Database = {
       indicadores_records: {
         Row: {
           ano_vigilancia: number
-          calculated: Json
+          calculated: NonNullable<Json>
           created_at: string
           data_vigilancia: string
           hospital_id: string
           id: string
-          inputs: Json
+          inputs: NonNullable<Json>
           mes_vigilancia: string
           profissional: string
           setor: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano_vigilancia?: number
-          calculated?: Json
+          calculated?: NonNullable<Json>
           created_at?: string
           data_vigilancia?: string
           hospital_id: string
           id?: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           mes_vigilancia?: string
           profissional?: string
           setor?: string
@@ -3079,12 +4990,12 @@ export type Database = {
         }
         Update: {
           ano_vigilancia?: number
-          calculated?: Json
+          calculated?: NonNullable<Json>
           created_at?: string
           data_vigilancia?: string
           hospital_id?: string
           id?: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           mes_vigilancia?: string
           profissional?: string
           setor?: string
@@ -3123,12 +5034,13 @@ export type Database = {
           infection_site: string | null
           infection_type: string | null
           investigating_user_id: string | null
-          investigation_data: Json
+          investigation_data: NonNullable<Json>
           notes: string | null
           patient_id: string | null
           status: Database["public"]["Enums"]["case_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           case_number?: string | null
           classificacao?: string | null
@@ -3143,7 +5055,7 @@ export type Database = {
           infection_site?: string | null
           infection_type?: string | null
           investigating_user_id?: string | null
-          investigation_data?: Json
+          investigation_data?: NonNullable<Json>
           notes?: string | null
           patient_id?: string | null
           status?: Database["public"]["Enums"]["case_status"]
@@ -3163,7 +5075,7 @@ export type Database = {
           infection_site?: string | null
           infection_type?: string | null
           investigating_user_id?: string | null
-          investigation_data?: Json
+          investigation_data?: NonNullable<Json>
           notes?: string | null
           patient_id?: string | null
           status?: Database["public"]["Enums"]["case_status"]
@@ -3201,6 +5113,7 @@ export type Database = {
           rate: number
           sector: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date: string
@@ -3231,6 +5144,7 @@ export type Database = {
           sitio: string | null
           total_cirurgias: number
         }
+        ComputedFields: never
         Insert: {
           contatos_atendidos?: number
           created_at?: string
@@ -3279,6 +5193,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: string
           created_at?: string
@@ -3329,6 +5244,7 @@ export type Database = {
           type: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -3374,6 +5290,7 @@ export type Database = {
           id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           comment: string
@@ -3407,6 +5324,7 @@ export type Database = {
           moved_by: string | null
           to_column: string | null
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           from_column?: string | null
@@ -3453,6 +5371,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           board_id: string
@@ -3542,6 +5461,7 @@ export type Database = {
           updated_by: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           atribuicoes?: string | null
           dias_semana?: number[]
@@ -3597,6 +5517,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           concluido_em?: string | null
           concluido_por?: string | null
@@ -3678,6 +5599,7 @@ export type Database = {
           validador: string | null
           versao: string | null
         }
+        ComputedFields: never
         Insert: {
           alteracao?: string | null
           assigned_by?: string | null
@@ -3767,6 +5689,7 @@ export type Database = {
           user_id: string | null
           wip_limit: number | null
         }
+        ComputedFields: never
         Insert: {
           board_id?: string | null
           color?: string | null
@@ -3819,6 +5742,7 @@ export type Database = {
           task_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           task_id: string
@@ -3864,6 +5788,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           assigned_to?: string | null
@@ -3952,6 +5877,7 @@ export type Database = {
           status: Database["public"]["Enums"]["lab_result_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           carbapenemase?: string | null
           carbapenemase_type?: string | null
@@ -4038,6 +5964,7 @@ export type Database = {
           route: string
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           author?: string | null
           category?: string | null
@@ -4089,6 +6016,7 @@ export type Database = {
           who: string
           why: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -4150,6 +6078,7 @@ export type Database = {
           total_cesarianas_periodo: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: string
           casos_confirmados?: number
@@ -4217,6 +6146,7 @@ export type Database = {
           tipo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: string
           classificacao_isc?: string
@@ -4285,6 +6215,7 @@ export type Database = {
           tema: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_atividade: string
@@ -4341,6 +6272,7 @@ export type Database = {
           total_partos: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: string
           cesarianas?: number
@@ -4414,6 +6346,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano: string
           busca_ativa_contatos?: number
@@ -4503,6 +6436,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -4582,6 +6516,7 @@ export type Database = {
           validated_by: string | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           analysis?: string | null
           beds_available?: number
@@ -4673,6 +6608,7 @@ export type Database = {
           when_text: string | null
           why: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -4732,6 +6668,7 @@ export type Database = {
           meeting_id: string
           responsible_name: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision: string
@@ -4771,6 +6708,7 @@ export type Database = {
           present: boolean
           role: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -4820,7 +6758,7 @@ export type Database = {
           end_time: string | null
           entry_other: string | null
           entry_type: string | null
-          followup_actions: Json
+          followup_actions: NonNullable<Json>
           form_code: string | null
           generated_minutes_md: string | null
           hospital_id: string
@@ -4849,6 +6787,7 @@ export type Database = {
           transcript_text: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           actual_end_at?: string | null
           actual_start_at?: string | null
@@ -4863,7 +6802,7 @@ export type Database = {
           end_time?: string | null
           entry_other?: string | null
           entry_type?: string | null
-          followup_actions?: Json
+          followup_actions?: NonNullable<Json>
           form_code?: string | null
           generated_minutes_md?: string | null
           hospital_id: string
@@ -4906,7 +6845,7 @@ export type Database = {
           end_time?: string | null
           entry_other?: string | null
           entry_type?: string | null
-          followup_actions?: Json
+          followup_actions?: NonNullable<Json>
           form_code?: string | null
           generated_minutes_md?: string | null
           hospital_id?: string
@@ -4943,6 +6882,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -4968,6 +6908,7 @@ export type Database = {
           uploaded_at: string | null
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           file_name: string
@@ -5019,6 +6960,7 @@ export type Database = {
           observacao: string | null
           snapshot: Json | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           changed_by?: string | null
@@ -5061,9 +7003,10 @@ export type Database = {
           ordem: number
           paradigma: string
           prefixo: string
-          schema: Json
-          visivel_para: Json
+          schema: NonNullable<Json>
+          visivel_para: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           anvisa_id?: string | null
           ativo?: boolean
@@ -5077,8 +7020,8 @@ export type Database = {
           ordem?: number
           paradigma: string
           prefixo: string
-          schema?: Json
-          visivel_para?: Json
+          schema?: NonNullable<Json>
+          visivel_para?: NonNullable<Json>
         }
         Update: {
           anvisa_id?: string | null
@@ -5093,8 +7036,8 @@ export type Database = {
           ordem?: number
           paradigma?: string
           prefixo?: string
-          schema?: Json
-          visivel_para?: Json
+          schema?: NonNullable<Json>
+          visivel_para?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -5116,13 +7059,13 @@ export type Database = {
       notifications: {
         Row: {
           ano_vigilancia: number
-          calculated: Json
+          calculated: NonNullable<Json>
           created_at: string
           data_evento: string
           finalized_at: string | null
           hospital_id: string
           id: string
-          inputs: Json
+          inputs: NonNullable<Json>
           mes_vigilancia: string | null
           microrganismo: string | null
           numero: string | null
@@ -5134,15 +7077,16 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ano_vigilancia?: number
-          calculated?: Json
+          calculated?: NonNullable<Json>
           created_at?: string
           data_evento?: string
           finalized_at?: string | null
           hospital_id: string
           id?: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           mes_vigilancia?: string | null
           microrganismo?: string | null
           numero?: string | null
@@ -5156,13 +7100,13 @@ export type Database = {
         }
         Update: {
           ano_vigilancia?: number
-          calculated?: Json
+          calculated?: NonNullable<Json>
           created_at?: string
           data_evento?: string
           finalized_at?: string | null
           hospital_id?: string
           id?: string
-          inputs?: Json
+          inputs?: NonNullable<Json>
           mes_vigilancia?: string | null
           microrganismo?: string | null
           numero?: string | null
@@ -5210,6 +7154,7 @@ export type Database = {
           old_data: Json | null
           patient_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           changed_at?: string
@@ -5219,7 +7164,7 @@ export type Database = {
           id?: string
           new_data?: Json | null
           old_data?: Json | null
-          patient_id: string
+          patient_id?: string | null
         }
         Update: {
           action?: string
@@ -5256,6 +7201,7 @@ export type Database = {
           removal_date: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -5319,6 +7265,7 @@ export type Database = {
           status: Database["public"]["Enums"]["patient_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admission_date?: string
           admission_reason?: string | null
@@ -5398,6 +7345,7 @@ export type Database = {
           label: string
           permission_group: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -5431,6 +7379,7 @@ export type Database = {
           start_date: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -5475,6 +7424,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -5505,6 +7455,7 @@ export type Database = {
           source_protocol_ids: string[] | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           answer?: string | null
           created_at?: string
@@ -5550,6 +7501,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -5597,6 +7549,7 @@ export type Database = {
           protocol_id: string
           token_count: number | null
         }
+        ComputedFields: never
         Insert: {
           chunk_index: number
           content: string
@@ -5674,6 +7627,7 @@ export type Database = {
           uploaded_by: string | null
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_enabled?: boolean
           category_id?: string | null
@@ -5765,6 +7719,7 @@ export type Database = {
           permission_key: string
           role_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -5810,6 +7765,7 @@ export type Database = {
           who: string | null
           why: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -5875,6 +7831,7 @@ export type Database = {
           responsible: string | null
           sector_key: string
         }
+        ComputedFields: never
         Insert: {
           audit_type?: string | null
           completed?: boolean | null
@@ -5924,6 +7881,7 @@ export type Database = {
           period: string | null
           sector: string | null
         }
+        ComputedFields: never
         Insert: {
           cases?: number
           created_at?: string
@@ -5975,6 +7933,7 @@ export type Database = {
           sector: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           card_order?: number | null
           column_id?: string
@@ -6016,19 +7975,20 @@ export type Database = {
       }
       scih_module_data: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           hospital_id: string
           id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           hospital_id: string
           id?: string
           updated_at?: string | null
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           hospital_id?: string
           id?: string
           updated_at?: string | null
@@ -6044,6 +8004,7 @@ export type Database = {
           observation: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           changed_by?: string | null
           created_at?: string
@@ -6085,6 +8046,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audit_date?: string | null
           audit_id?: string | null
@@ -6148,6 +8110,7 @@ export type Database = {
           probability: number
           sector: string | null
         }
+        ComputedFields: never
         Insert: {
           contingency_plan?: string | null
           created_at?: string
@@ -6208,6 +8171,7 @@ export type Database = {
           total_items: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audit_date?: string
           audit_time?: string | null
@@ -6280,6 +8244,7 @@ export type Database = {
           question: string
           response: string | null
         }
+        ComputedFields: never
         Insert: {
           audit_id: string
           created_at?: string
@@ -6319,6 +8284,7 @@ export type Database = {
           sector_key: string
           text: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -6360,6 +8326,7 @@ export type Database = {
           label: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -6402,6 +8369,7 @@ export type Database = {
           type: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bed_count?: number | null
           created_at?: string
@@ -6450,6 +8418,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           granted?: boolean
@@ -6505,6 +8474,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -6560,6 +8530,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           hospital_id?: string | null
@@ -6610,6 +8581,7 @@ export type Database = {
           status: Database["public"]["Enums"]["hospital_status"] | null
           type: string | null
         }
+        ComputedFields: never
         Insert: {
           bed_count?: number | null
           city?: string | null
@@ -6643,6 +8615,7 @@ export type Database = {
           role_name: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "hospital_users_hospital_id_fkey"
@@ -6723,6 +8696,7 @@ export type Database = {
           versao_registro: number | null
           vm_dia: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "indicadores_records_hospital_id_fkey"
@@ -6767,6 +8741,7 @@ export type Database = {
           setor_original: string | null
           tipo_amostra: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "lab_results_hospital_id_fkey"
@@ -6794,19 +8769,144 @@ export type Database = {
           severidade: string | null
           tabela: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
+      dashboard_audit_summary: {
+        Args: { p_hospital_id: string }
+        Returns: Json
+      }
+      diagnosis_ack_alert: { Args: { p_alert: string }; Returns: undefined }
+      diagnosis_allowed_mime: { Args: { p_mime: string }; Returns: boolean }
+      diagnosis_can: {
+        Args: {
+          p_cycle?: string
+          p_cycle_sector?: string
+          p_hospital: string
+          p_perm: string
+        }
+        Returns: boolean
+      }
+      diagnosis_can_template: {
+        Args: { p_manage: boolean; p_template: string }
+        Returns: boolean
+      }
+      diagnosis_can_view_sector: {
+        Args: { p_cycle: string; p_cycle_sector: string; p_hospital: string }
+        Returns: boolean
+      }
+      diagnosis_copy_template: {
+        Args: { p_hospital: string; p_template: string }
+        Returns: string
+      }
+      diagnosis_create_cycle: { Args: { p: Json }; Returns: string }
+      diagnosis_generate_items: { Args: { p_cycle: string }; Returns: Json }
+      diagnosis_hospital_people: {
+        Args: { p_hospital: string }
+        Returns: {
+          email: string
+          full_name: string
+          user_id: string
+        }[]
+      }
+      diagnosis_import_template: {
+        Args: { p_hospital?: string; p_payload: Json; p_publish?: boolean }
+        Returns: Json
+      }
+      diagnosis_install_module: {
+        Args: { p_hospital: string }
+        Returns: string
+      }
+      diagnosis_is_admin: { Args: { p_hospital: string }; Returns: boolean }
+      diagnosis_is_member: { Args: { p_hospital: string }; Returns: boolean }
+      diagnosis_json_text_array: { Args: { p: Json }; Returns: string[] }
+      diagnosis_metrics: {
+        Args: { p_cycle: string; p_filters?: Json }
+        Returns: Json
+      }
+      diagnosis_my_access: {
+        Args: { p_cycle?: string; p_hospital: string }
+        Returns: Json
+      }
+      diagnosis_priority: {
+        Args: { p_immediate: boolean; p_npr: number }
+        Returns: string
+      }
+      diagnosis_refresh_overdue_alerts: {
+        Args: { p_cycle: string }
+        Returns: number
+      }
+      diagnosis_refresh_sector_status: {
+        Args: { p_cycle_sector: string }
+        Returns: undefined
+      }
+      diagnosis_register_evidence: { Args: { p: Json }; Returns: Json }
+      diagnosis_review_batch_approve: {
+        Args: { p_ids: string[] }
+        Returns: Json
+      }
+      diagnosis_review_response: { Args: { p: Json }; Returns: Json }
+      diagnosis_role_grants: { Args: { p_role: string }; Returns: string[] }
+      diagnosis_rule_applies: {
+        Args: {
+          p_criticality: string
+          p_cycle_shifts: string[]
+          p_env_class: string
+          p_environment_type: string
+          p_macrogroup: string
+          p_rule: Json
+          p_sector_code: string
+          p_services: string[]
+          p_tags: string[]
+        }
+        Returns: boolean
+      }
+      diagnosis_rule_layer: { Args: { p_rule: Json }; Returns: string }
+      diagnosis_save_response: { Args: { p: Json }; Returns: Json }
+      diagnosis_set_cycle_status: {
+        Args: { p_cycle: string; p_note?: string; p_status: string }
+        Returns: Json
+      }
+      diagnosis_set_template_status: {
+        Args: { p_status: string; p_template: string }
+        Returns: undefined
+      }
+      diagnosis_storage_can: {
+        Args: { p_name: string; p_write: boolean }
+        Returns: boolean
+      }
+      diagnosis_submit_sector: {
+        Args: { p_cycle_sector: string }
+        Returns: Json
+      }
+      diagnosis_update_evidence: {
+        Args: { p_action: string; p_evidence: string }
+        Returns: undefined
+      }
+      diagnosis_validate_sector: { Args: { p: Json }; Returns: Json }
+      diagnosis_via_rpc: { Args: Record<PropertyKey, never>; Returns: boolean }
       fn_calcular_indicadores: { Args: { p_inputs: Json }; Returns: Json }
       fn_setor_canonico: { Args: { p_setor: string }; Returns: string }
       gamificacao_eventos: {
-        Args: { p_fim: string; p_hospital: string; p_inicio: string; p_usuario?: string }
+        Args: {
+          p_fim: string
+          p_hospital: string
+          p_inicio: string
+          p_usuario?: string
+        }
         Returns: Json
       }
-      get_primary_admin_hospital_ids: { Args: never; Returns: string[] }
+      get_primary_admin_hospital_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       get_user_hospital_ids: { Args: { _user_id: string }; Returns: string[] }
-      has_any_super_admin: { Args: never; Returns: boolean }
+      has_any_super_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -6832,6 +8932,7 @@ export type Database = {
           title: string
         }[]
       }
+      normalize_sector_name: { Args: { p_name: string }; Returns: string }
       trigger_monthly_antibiogram_reports: {
         Args: { _api_key: string; _function_url: string }
         Returns: undefined
