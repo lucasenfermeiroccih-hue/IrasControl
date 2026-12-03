@@ -299,7 +299,7 @@ export function AppSidebar() {
               {section.items.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild isActive={location.pathname === item.url} tooltip={item.title} className="h-9 group-data-[collapsible=icon]:!p-1">
-                    <NavLink to={item.url} className="group/nav relative rounded-lg transition-colors duration-200 hover:bg-sidebar-accent/60" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium shadow-[inset_2px_0_0_hsl(var(--sidebar-primary)),0_0_18px_-6px_hsl(var(--sidebar-primary)/0.45)]">
+                    <NavLink to={item.url} end={item.url === "/diagnostico-situacional"} className="group/nav relative rounded-lg transition-colors duration-200 hover:bg-sidebar-accent/60" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium shadow-[inset_2px_0_0_hsl(var(--sidebar-primary)),0_0_18px_-6px_hsl(var(--sidebar-primary)/0.45)]">
                       <Icone3D icon={item.icon} matiz={MATIZ_SECAO[section.label] ?? 158} ativo={location.pathname === item.url} className="mr-1" />
                       {!collapsed && <span>{item.title}</span>}
                     </NavLink>

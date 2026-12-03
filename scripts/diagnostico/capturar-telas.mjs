@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const SAIDA = path.resolve(process.argv[2] ?? path.join(RAIZ, "docs/diagnostico-situacional/capturas"));
+const SAIDA = path.resolve(process.argv[2] ?? path.join(RAIZ, "capturas-diagnostico"));
 const PORTA = 5179;
 const SUPA = "https://csbreuztakjctwletdph.supabase.co";
 const REF = "csbreuztakjctwletdph";
@@ -315,7 +315,7 @@ try {
     pg.on("pageerror", (e) => erros.push(`${t.nome}: ${e.message}`));
     pg.on("console", (m) => { if (m.type() === "error") erros.push(`${t.nome} (console): ${m.text().slice(0, 200)}`); });
     await pg.goto(`http://127.0.0.1:${PORTA}${t.url}`, { waitUntil: "networkidle" });
-    await pg.waitForTimeout(1500);
+    await pg.waitForTimeout(4500); // gráficos animados terminam de desenhar
     await pg.screenshot({ path: path.join(SAIDA, `${t.nome}.png`), fullPage: t.tam === "mobile" ? false : true });
     await ctx.close();
     console.log("ok", t.nome);
