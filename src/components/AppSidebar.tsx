@@ -1,10 +1,9 @@
 import {
-  LayoutDashboard, ClipboardCheck, Activity, Shield, Bell,
-  FileText, Settings, Users, Microscope, Pill, HandMetal,
-  MonitorCheck, Building2, ShoppingBag, Stethoscope, FlaskConical,
-  BarChart3, FolderOpen, TrendingUp, Sparkles, Tag, ArrowLeftRight, Droplets,
-  KanbanSquare, Package, ClipboardList, Puzzle, ExternalLink, ShieldCheck, ShieldAlert, HardHat,
-  History, Baby, BookOpen, ChevronDown, CalendarDays, CircleDollarSign, Trophy,
+  LayoutDashboard, ClipboardCheck, Activity, Shield, Bell, FileText, Settings, Users, Microscope,
+  Pill, HandMetal, MonitorCheck, Building2, ShoppingBag, Stethoscope, FlaskConical, BarChart3,
+  FolderOpen, TrendingUp, Sparkles, Tag, ArrowLeftRight, Droplets, KanbanSquare, Package,
+  ClipboardList, Puzzle, ExternalLink, ShieldCheck, ShieldAlert, HardHat, History, Baby, BookOpen,
+  ChevronDown, Trophy,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Icone3D } from "@/components/Icone3D";
@@ -106,34 +105,9 @@ const publicSections = [
 /** Tom (matiz HSL) dos ícones 3D por seção do menu. */
 const MATIZ_SECAO: Record<string, number> = {
   Geral: 158, Auditorias: 199, Monitoramento: 346, Dashboards: 262, "Investigação": 24, "Relatórios": 42,
-  "Módulo Higiene & Logística": 186, Qualidade: 142, Ferramentas: 222, "Notificações ANVISA": 0, IA: 286,
+Qualidade: 142, Ferramentas: 222, "Notificações ANVISA": 0, IA: 286,
   Admin: 215, Conta: 215,
 };
-
-const modulesSections = [
-  {
-    label: "Módulo Higiene & Logística",
-    items: [
-      { title: "Painel Executivo", url: "/hygiene-logistics/dashboard", icon: ClipboardList },
-      { title: "Estoque Almoxarifado", url: "/hygiene-logistics/stock", icon: Package },
-      { title: "Grade de Materiais", url: "/hygiene-logistics/products", icon: ClipboardList },
-      { title: "Grade de Pedidos", url: "/hygiene-logistics/order-schedule", icon: CalendarDays },
-      { title: "Grade de Valor", url: "/hygiene-logistics/value-grid", icon: CircleDollarSign },
-      { title: "Pedido do Mês", url: "/hygiene-logistics/monthly-order", icon: ShoppingBag },
-      { title: "Ressuprimento 20+5", url: "/hygiene-logistics/resupply-matrix", icon: BarChart3 },
-      { title: "Curva ABC", url: "/hygiene-logistics/abc-curve", icon: TrendingUp },
-      { title: "Curva Dente de Serra", url: "/hygiene-logistics/sawtooth/HIG-001", icon: TrendingUp },
-      { title: "Entrada de Produtos", url: "/hygiene-logistics/stock-entry", icon: Package },
-      { title: "Saída por Setor", url: "/hygiene-logistics/sector-output", icon: ArrowLeftRight },
-      { title: "Dispensers e Lixeiras", url: "/hygiene-logistics/equipment-inventory", icon: FlaskConical },
-      { title: "Cronograma de Limpeza", url: "/hygiene-logistics/cleaning-schedule", icon: Droplets },
-      { title: "Auditoria de Limpeza", url: "/hygiene-logistics/cleaning-audit", icon: ClipboardCheck },
-      { title: "Não Conformidades", url: "/hygiene-logistics/nonconformities", icon: ShieldAlert },
-      { title: "Relatórios Logísticos", url: "/hygiene-logistics/reports", icon: FileText },
-      { title: "Config. Logísticas", url: "/hygiene-logistics/settings", icon: Settings },
-    ],
-  },
-];
 
 const iaSections = [
 
@@ -271,7 +245,6 @@ export function AppSidebar() {
   const setAllGroups = (open: boolean) => {
     const labels = [
       ...publicSections.map((s) => s.label),
-      ...modulesSections.map((s) => s.label),
       qualitySection.label,
       toolsSection.label,
       anvisaSection.label,
@@ -365,8 +338,6 @@ export function AppSidebar() {
         {/* Geral → Relatórios */}
         {publicSections.map(renderSection)}
 
-        {/* Módulos do sistema */}
-        {modulesSections.map(renderSection)}
 
 
         {/* Maternidade — visível somente para hospitais do tipo maternidade */}
