@@ -316,7 +316,10 @@ try {
     pg.on("console", (m) => { if (m.type() === "error") erros.push(`${t.nome} (console): ${m.text().slice(0, 200)}`); });
     await pg.goto(`http://127.0.0.1:${PORTA}${t.url}`, { waitUntil: "networkidle" });
     await pg.waitForTimeout(4500); // gráficos animados terminam de desenhar
-    await pg.screenshot({ path: path.join(SAIDA, `${t.nome}.png`), fullPage: t.tam === "mobile" ? false : true });
+    // página inteira limitada a 3.500 px de altura (imagens muito altas não abrem em visualizadores)
+    const altura = Math.min(3500, await pg.evaluate(() => document.documentElement.scrollHeight));
+    await pg.screenshot({ path: path.join(SAIDA, `${t.nome}.png`), fullPage: t.tam !== "mobile",
+      ...(t.tam !== "mobile" ? { clip: { x: 0, y: 0, width: 1440, height: altura } } : {}) });
     await ctx.close();
     console.log("ok", t.nome);
   }
