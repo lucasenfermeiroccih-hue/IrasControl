@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   RASCUNHO_VAZIO, aprovavelEmLote, exigeJustificativaAprovacao, filtrarItens, mesclarFila, ordenarRevisao,
-  payloadDe, prioridadeDe, rascunhoDe, rascunhoDoPayload, validarEnvio, type Rascunho,
+  payloadDe, prioridadeDe, progressoPorEscopo, proximoEscopo, rascunhoDe, rascunhoDoPayload, validarEnvio, type Rascunho,
 } from "./coleta";
 import type { Response } from "../types";
 import type { QueuedMutation } from "../offline/queue";
@@ -122,5 +122,24 @@ describe("setores em que o usuário coleta", () => {
     expect(setoresColetaveis(a, "c", setores).map((s) => s.id)).toEqual(["s2"]);
     expect(setoresColetaveis({ ...base, roles: [{ cycle_id: "x", role: "evaluator", cycle_sector_id: "s2" }] }, "c", setores)).toEqual([]);
     expect(setoresColetaveis(null, "c", setores)).toEqual([]);
+  });
+});
+
+describe("roteiro por sala", () => {
+  const it2 = (env: string | null, status: string | null) => ({ resp: { cycle_environment_id: env }, rascunho: { status } });
+  it("conta respondidos por parte (geral do setor e cada sala)", () => {
+    const p = progressoPorEscopo([it2(null, "C"), it2(null, null), it2("s1", "NC"), it2("s1", "C"), it2("s2", null)] as never);
+    expect(p.get("setor")).toEqual({ feitos: 1, total: 2 });
+    expect(p.get("s1")).toEqual({ feitos: 2, total: 2 });
+    expect(p.get("s2")).toEqual({ feitos: 0, total: 1 });
+  });
+  it("próxima parte pula as completas e as sem itens", () => {
+    const p = new Map([["setor", { feitos: 2, total: 2 }], ["s1", { feitos: 2, total: 2 }], ["s2", { feitos: 0, total: 3 }]]);
+    expect(proximoEscopo(["setor", "s1", "vazia", "s2"], p, "setor")).toBe("s2");
+    expect(proximoEscopo(["setor", "s1", "s2"], p, "s2")).toBeNull();
+  });
+  it("com tudo respondido depois, vai para a seguinte na ordem", () => {
+    const p = new Map([["setor", { feitos: 1, total: 2 }], ["s1", { feitos: 2, total: 2 }]]);
+    expect(proximoEscopo(["setor", "s1"], p, "setor")).toBe("s1");
   });
 });

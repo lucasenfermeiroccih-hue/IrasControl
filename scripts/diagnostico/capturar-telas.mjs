@@ -214,6 +214,21 @@ const tabelas = {
   diagnosis_photos: [],
   diagnosis_ai_analyses: [],
 };
+// salas da Higiene e Limpeza (setor em coleta) com checklist próprio
+const limp = cycleSectors[2];
+const salasLimp = [
+  { id: uid(), cycle_id: C, cycle_sector_id: limp.id, name: "DML central", environment_type: "dml", domain_codes: ["D11", "D12"] },
+  { id: uid(), cycle_id: C, cycle_sector_id: limp.id, name: "Depósito de saneantes", environment_type: "deposito", domain_codes: ["D03", "D11"] },
+];
+tabelas.diagnosis_cycle_environments.push(...salasLimp);
+const dominioDoReq = new Map(cycleReqs.map((q) => [q.id, q.domain_code]));
+for (const [n, sala] of salasLimp.entries()) {
+  const base = responses.filter((r) => r.cycle_sector_id === limp.id && !r.cycle_environment_id
+    && sala.domain_codes.includes(dominioDoReq.get(r.cycle_requirement_id)));
+  base.forEach((r, i) => tabelas.diagnosis_responses.push({ ...r, id: uid(), cycle_environment_id: sala.id,
+    status: n === 0 && i < base.length - 2 ? (i % 4 === 0 ? "NC" : "C") : null, state: "draft", version: 1 }));
+}
+
 // fotos simuladas (o armazenamento devolve uma imagem do próprio projeto)
 const foto = (extra) => ({ id: uid(), hospital_id: H, cycle_id: C, cycle_sector_id: cycleSectors[0].id, cycle_environment_id: null, action_id: null,
   phase: "setor", storage_path: `${H}/${C}/${cycleSectors[0].id}/fotos/${uid()}-foto.jpg`, file_name: "foto.jpg", mime_type: "image/jpeg",
@@ -331,7 +346,15 @@ const telas = [
   { nome: "02c-fotos-e-salas", url: `/diagnostico-situacional/ciclos/${C}/setores/${cycleSectors[0].id}`, tam: "desktop", janela: true,
     acao: (pg) => pg.getByText("Salas (6)").scrollIntoViewIfNeeded() },
   { nome: "10-salas-na-coleta-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
-    acao: (pg) => pg.getByRole("button", { name: "Cadastrar salas" }).click() },
+    acao: (pg) => pg.getByRole("button", { name: "Cadastrar sala" }).click() },
+  { nome: "12-roteiro-por-sala-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
+    acao: (pg) => pg.getByRole("tab", { name: /DML central/ }).click() },
+  { nome: "12b-fim-da-sala-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
+    acao: async (pg) => { await pg.getByRole("tab", { name: /Depósito de saneantes/ }).click(); await pg.waitForTimeout(500);
+      for (let i = 0; i < 40; i++) { const b = pg.getByRole("button", { name: "Próximo", exact: true }); if (!(await b.isEnabled().catch(() => false))) break; await b.click(); }
+      await pg.getByRole("button", { name: "Fotos do setor" }).click(); } },
+  { nome: "13-salas-dialogo-lista", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "desktop",
+    acao: (pg) => pg.getByRole("button", { name: "Cadastrar sala" }).click() },
   { nome: "11-aba-salas", url: `/diagnostico-situacional/ciclos/${C}`, tam: "desktop", acao: (pg) => pg.getByRole("tab", { name: "Salas" }).click() },
   { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
