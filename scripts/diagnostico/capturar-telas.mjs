@@ -330,6 +330,9 @@ const telas = [
     acao: (pg) => pg.getByText("Análise por IA: normas e legislação").scrollIntoViewIfNeeded() },
   { nome: "02c-fotos-e-salas", url: `/diagnostico-situacional/ciclos/${C}/setores/${cycleSectors[0].id}`, tam: "desktop", janela: true,
     acao: (pg) => pg.getByText("Salas (6)").scrollIntoViewIfNeeded() },
+  { nome: "10-salas-na-coleta-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
+    acao: (pg) => pg.getByRole("button", { name: "Cadastrar salas" }).click() },
+  { nome: "11-aba-salas", url: `/diagnostico-situacional/ciclos/${C}`, tam: "desktop", acao: (pg) => pg.getByRole("tab", { name: "Salas" }).click() },
   { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
 

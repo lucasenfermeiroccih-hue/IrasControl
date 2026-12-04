@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DoorOpen, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ import {
 } from "../../api-estrutura";
 import { ENVIRONMENT_TYPES, ROOM_DEFAULT_DOMAINS, SECTOR_ADJUSTABLE } from "../../constants";
 import type { CycleEnvironment, CycleSector } from "../../types";
+import { IconeSala, TipoSalaPicker } from "./TipoSala";
 
 const msg = (e: unknown) => (e as Error)?.message ?? String(e);
 const selectCls = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -169,8 +170,8 @@ function Dominios({ lista, valor, onChange }: {
 }
 
 /** Salas do setor: cadastrar uma ou várias em série, escolher os domínios avaliados em cada uma, editar e remover. */
-export function SalasDoSetor({ setor, salas, templateId, podeAjustar }: {
-  setor: CycleSector; salas: CycleEnvironment[]; templateId: string; podeAjustar: boolean;
+export function SalasDoSetor({ setor, salas, templateId, podeAjustar, gatilho }: {
+  setor: CycleSector; salas: CycleEnvironment[]; templateId: string; podeAjustar: boolean; gatilho?: ReactNode;
 }) {
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -237,7 +238,7 @@ export function SalasDoSetor({ setor, salas, templateId, podeAjustar }: {
   return (
     <Dialog open={aberto} onOpenChange={(v) => { setAberto(v); if (!v) setEditando(null); }}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" className="h-8 gap-1"><DoorOpen className="h-4 w-4" />Salas{salas.length > 0 && <Badge variant="secondary" className="h-5 px-1.5">{salas.length}</Badge>}</Button>
+        {gatilho ?? <Button size="sm" variant="ghost" className="h-8 gap-1"><DoorOpen className="h-4 w-4" />Salas{salas.length > 0 && <Badge variant="secondary" className="h-5 px-1.5">{salas.length}</Badge>}</Button>}
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
@@ -269,6 +270,7 @@ export function SalasDoSetor({ setor, salas, templateId, podeAjustar }: {
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
+                    <IconeSala tipo={s.environment_type} className="text-muted-foreground" />
                     <span className="min-w-0 flex-1 font-medium">{s.name}</span>
                     <Badge variant="outline">{ENVIRONMENT_TYPES[s.environment_type] ?? s.environment_type}</Badge>
                     <span className="text-xs text-muted-foreground" title={(s.domain_codes ?? []).map((d) => nomeDominio.get(d) ?? d).join(", ")}>
@@ -290,16 +292,17 @@ export function SalasDoSetor({ setor, salas, templateId, podeAjustar }: {
         {editavel ? (
           <div className="space-y-3 rounded-lg border p-3">
             <p className="text-sm font-medium">Cadastrar salas</p>
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_90px_90px]">
+            <div className="space-y-1">
+              <p className="text-xs font-medium">Tipo da sala</p>
+              <TipoSalaPicker valor={nova.environment_type} onChange={(tipo) => setNova((n) => ({
+                ...n, environment_type: tipo,
+                name: !n.name.trim() || n.name.trim() === ENVIRONMENT_TYPES[n.environment_type] ? ENVIRONMENT_TYPES[tipo] ?? n.name : n.name,
+              }))} />
+            </div>
+            <div className="grid grid-cols-[1fr_80px_80px] gap-2">
               <div className="space-y-1">
                 <Label htmlFor="sala-nome" className="text-xs">{nova.quantidade > 1 ? "Nome base" : "Nome da sala"}</Label>
                 <Input id="sala-nome" value={nova.name} placeholder={nova.quantidade > 1 ? "Leito" : "Leito 01"} onChange={(e) => setNova({ ...nova, name: e.target.value })} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="sala-tipo" className="text-xs">Tipo</Label>
-                <select id="sala-tipo" className={selectCls} value={nova.environment_type} onChange={(e) => setNova({ ...nova, environment_type: e.target.value })}>
-                  {Object.entries(ENVIRONMENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="sala-qtd" className="text-xs">Quantas</Label>
