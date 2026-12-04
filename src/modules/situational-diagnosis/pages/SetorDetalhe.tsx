@@ -11,10 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { KpiCard3D } from "@/components/KpiCard3D";
 import { ModuleShell, EstadoVazio } from "../components/ModuleShell";
 import { PriorityBadge, SectorStatusBadge, StateBadge, StatusBadge } from "../components/Badges";
-import { BASE_ROUTE, CRITICALITY_LABEL, RISK_STATUS_LABEL, SECTOR_STATUS_LABEL } from "../constants";
+import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RISK_STATUS_LABEL, SECTOR_STATUS_LABEL } from "../constants";
 import {
-  getCycle, getMetrics, listActions, listCycleRequirements, listEvidences, listResponses, listRisks, listValidations, validateSector,
+  getCycle, getMetrics, listActions, listCycleRequirements, listEnvironments, listEvidences, listResponses, listRisks, listValidations,
+  validateSector,
 } from "../api";
+import { GaleriaFotos } from "../components/fotos/GaleriaFotos";
+import { AnaliseIA } from "../components/ia/AnaliseIA";
 import { getCycleSector } from "../api-coleta";
 import { useAccess, useInstallation, usePeople } from "../hooks/useDiagnosis";
 import { dimensoes, somar } from "../calculations/metrics";
@@ -38,6 +41,8 @@ export default function SetorDetalhe() {
   const reqs = useQuery({ queryKey: ["diag", "coleta", "reqs", cycleId], queryFn: () => listCycleRequirements(cycleId), enabled: !!cycleId, staleTime: 10 * 60_000 });
   const resps = useQuery({ queryKey: ["diag", "coleta", "resps", sectorId], queryFn: () => listResponses(cycleId, sectorId), enabled: !!cycleId });
   const evid = useQuery({ queryKey: ["diag", "coleta", "evid", sectorId], queryFn: () => listEvidences(cycleId, sectorId), enabled: !!cycleId });
+  const ambientes = useQuery({ queryKey: ["diag", "envs", cycleId], queryFn: () => listEnvironments(cycleId), enabled: !!cycleId });
+  const salas = (ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId);
 
   const meusRiscos = (riscos.data ?? []).filter((r) => r.cycle_sector_id === sectorId);
   const riscosAbertos = meusRiscos.filter((r) => r.status === "open" || r.status === "mitigating");
@@ -64,6 +69,17 @@ export default function SetorDetalhe() {
       .filter((x): x is { r: typeof x.r; q: NonNullable<typeof x.q> } => !!x.q)
       .sort((a, b) => a.q.code.localeCompare(b.q.code, "pt-BR", { numeric: true }));
   }, [reqs.data, resps.data]);
+  const porSala = useMemo(() => salas.map((s) => {
+    const daSala = itens.filter((i) => i.r.cycle_environment_id === s.id);
+    return {
+      sala: s, total: daSala.length, respondidos: daSala.filter((i) => i.r.status).length,
+      nc: daSala.filter((i) => i.r.status === "NC").length, pc: daSala.filter((i) => i.r.status === "PC").length,
+      conf: conformidade({
+        pts: daSala.reduce((t, i) => t + (i.r.status === "C" ? 2 : i.r.status === "PC" ? 1 : 0) * i.q.weight, 0),
+        max_pts: daSala.reduce((t, i) => t + (["C", "PC", "NC"].includes(i.r.status ?? "") ? 2 * i.q.weight : 0), 0),
+      }),
+    };
+  }), [salas, itens]);
   const ncs = itens.filter((i) => i.r.status === "NC" || i.r.status === "PC");
   const lacunas = itens.filter((i) => i.r.status === "NO");
   const p0p1 = itens.filter((i) => i.r.priority === "P0" || i.r.priority === "P1");
@@ -148,6 +164,41 @@ export default function SetorDetalhe() {
             <KpiCard3D icon={AlertOctagon} matiz={0} rotulo="Risco P0 / P1" valor={`${dim.riscoP0} / ${dim.riscoP1}`} alerta={dim.riscoP0 > 0} />
             <KpiCard3D icon={Gauge} matiz={262} rotulo="Maturidade" valor={`${dim.maturidade.nivel} · ${dim.maturidade.nome}`} />
           </div>
+
+          {porSala.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Salas ({porSala.length})</CardTitle></CardHeader>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr><th className="py-1">Sala</th><th>Tipo</th><th className="text-right">Respondidos</th><th className="text-right">NC</th><th className="text-right">PC</th><th className="text-right">Conformidade</th></tr>
+                  </thead>
+                  <tbody>
+                    {porSala.map((x) => (
+                      <tr key={x.sala.id} className="border-t">
+                        <td className="py-1.5 font-medium">{x.sala.name}</td>
+                        <td className="text-xs text-muted-foreground">{ENVIRONMENT_TYPES[x.sala.environment_type] ?? x.sala.environment_type}</td>
+                        <td className="text-right font-mono">{x.respondidos}/{x.total}</td>
+                        <td className={x.nc > 0 ? "text-right font-mono text-rose-600" : "text-right font-mono"}>{x.nc}</td>
+                        <td className="text-right font-mono">{x.pc}</td>
+                        <td className="text-right font-mono">{pct(x.conf)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-base">Fotos do setor</CardTitle></CardHeader>
+            <CardContent>
+              <GaleriaFotos hospitalId={setor.data.hospital_id} cycleId={cycleId} sectorId={sectorId} phase="setor" salas={salas}
+                podeEnviar={pode("diagnosis.evidence.upload") && ["in_progress", "technical_review", "sector_validation"].includes(ciclo.data?.status ?? "")} />
+            </CardContent>
+          </Card>
+
+          <AnaliseIA setor={setor.data} podeAnalisar={pode("diagnosis.reports.view")} podeCriarAcao={pode("diagnosis.actions.manage")} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

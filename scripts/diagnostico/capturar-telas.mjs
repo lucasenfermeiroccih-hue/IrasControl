@@ -195,8 +195,11 @@ const tabelas = {
   diagnosis_applicability_groups: modelo.applicability_groups.map((g) => ({ template_id: T, code: g.code, description: g.description ?? null, rule: g.rule })),
   diagnosis_cycles: [cycle, cycle0],
   diagnosis_cycle_sectors: cycleSectors,
-  diagnosis_cycle_environments: [{ id: uid(), cycle_id: C, cycle_sector_id: cycleSectors[0].id, name: "Leito 01", environment_type: "leito" },
-    { id: uid(), cycle_id: C, cycle_sector_id: cycleSectors[0].id, name: "Expurgo", environment_type: "expurgo" }],
+  diagnosis_cycle_environments: [
+    ...["01", "02", "03", "04"].map((n) => ({ id: uid(), cycle_id: C, cycle_sector_id: cycleSectors[0].id, name: `Leito ${n}`,
+      environment_type: "leito", domain_codes: ["D03", "D07", "D11", "D12"] })),
+    { id: uid(), cycle_id: C, cycle_sector_id: cycleSectors[0].id, name: "Expurgo", environment_type: "expurgo", domain_codes: ["D11", "D12"] },
+    { id: uid(), cycle_id: C, cycle_sector_id: cycleSectors[0].id, name: "Posto de enfermagem", environment_type: "posto", domain_codes: ["D03", "D07"] }],
   diagnosis_cycle_members: members,
   diagnosis_cycle_requirements: cycleReqs,
   diagnosis_responses: responses,
@@ -208,7 +211,39 @@ const tabelas = {
   diagnosis_validations: [],
   diagnosis_action_updates: [],
   diagnosis_audit_log: [],
+  diagnosis_photos: [],
+  diagnosis_ai_analyses: [],
 };
+// fotos simuladas (o armazenamento devolve uma imagem do próprio projeto)
+const foto = (extra) => ({ id: uid(), hospital_id: H, cycle_id: C, cycle_sector_id: cycleSectors[0].id, cycle_environment_id: null, action_id: null,
+  phase: "setor", storage_path: `${H}/${C}/${cycleSectors[0].id}/fotos/${uid()}-foto.jpg`, file_name: "foto.jpg", mime_type: "image/jpeg",
+  size_bytes: 120000, caption: null, taken_on: dia(-2), contains_personal_data: false, privacy_status: "ok", uploaded_by: U, created_at: dia(-2), deleted_at: null, ...extra });
+const salasUti = tabelas.diagnosis_cycle_environments;
+tabelas.diagnosis_photos = [
+  foto({ caption: "Vista geral do leito", cycle_environment_id: salasUti[0].id }), foto({ caption: "Pia do leito sem papel-toalha", cycle_environment_id: salasUti[1].id }),
+  foto({ caption: "Expurgo: bancada e descarte", cycle_environment_id: salasUti[4].id }), foto({ caption: "Posto de enfermagem" }),
+  foto({ phase: "antes", action_id: actions[0].id, cycle_sector_id: actions[0].cycle_sector_id, caption: "Antes da intervenção" }),
+  foto({ phase: "depois", action_id: actions[0].id, cycle_sector_id: actions[0].cycle_sector_id, caption: "Depois da intervenção" }),
+];
+tabelas.diagnosis_ai_analyses = [{ id: uid(), hospital_id: H, cycle_id: C, cycle_sector_id: cycleSectors[0].id, model: "gpt-4o-mini",
+  answered_items: 64, total_items: 91, created_by: U, created_at: dia(-1), result: {
+    resumo: "EXEMPLO SIMULADO. O setor atende parcialmente às normas: estrutura física e limpeza concorrente estão adequadas, mas há não conformidades em higiene das mãos e segregação de resíduos. 27 itens ainda sem resposta limitam a conclusão.",
+    enquadramento: "parcialmente_adequado", fotos_analisadas: 4,
+    normas: [
+      { norma: "RDC 63/2011", tema: "Boas práticas de funcionamento", situacao: "atende_parcialmente", comentario: "Rotinas existem, mas faltam registros de supervisão.", requisitos: ["HGNI-001", "HGNI-084"] },
+      { norma: "RDC 42/2010", tema: "Preparação alcoólica", situacao: "nao_atende", comentario: "Leito 02 sem dispensador no ponto de assistência.", requisitos: ["HGNI-024"] },
+      { norma: "RDC 222/2018", tema: "Resíduos", situacao: "atende_parcialmente", comentario: "Segregação no expurgo com mistura de grupos.", requisitos: ["HGNI-099"] },
+      { norma: "NR 32", tema: "Segurança do trabalhador", situacao: "atende", comentario: "Perfurocortantes descartados no ponto de uso.", requisitos: ["HGNI-062"] },
+    ],
+    lacunas_criticas: [{ requisito: "HGNI-024", descricao: "Ausência de preparação alcoólica no ponto de assistência do leito 02.", norma: "RDC 42/2010" }],
+    pontos_fortes: ["Limpeza terminal registrada", "Carrinho de emergência lacrado e checado"],
+    recomendacoes: ["Instalar dispensadores em todos os leitos", "Revisar a segregação de resíduos no expurgo", "Completar os 27 itens sem resposta"],
+    acoes_5w2h: [
+      { what: "Instalar dispensador de preparação alcoólica em todos os leitos", why: "Higiene das mãos no ponto de assistência", where: "UTI 1, leitos 01 a 04", who: "Manutenção e Hotelaria", when_days: 7, how: "Levantar pontos, comprar e fixar dispensadores", how_much: "R$ 1.500", priority: "P0", requisitos: ["HGNI-024"], norma: "RDC 42/2010" },
+      { what: "Treinar a equipe do expurgo na segregação de resíduos", why: "Mistura de grupos de resíduos", where: "Expurgo da UTI 1", who: "CCIH e Higiene", when_days: 30, how: "Treinamento prático de 30 min por turno", how_much: "Sem custo", priority: "P1", requisitos: ["HGNI-099"], norma: "RDC 222/2018" },
+    ],
+    limitacoes: "Exemplo para captura de tela; não é uma análise real.",
+  } }];
 tabelas.diagnosis_requirements = modelo.requirements.map((r) => ({ id: uid(), template_id: T,
   domain_id: tabelas.diagnosis_domains.find((d) => d.code === r.domain_code).id, code: r.code, subdomain: r.subdomain ?? null, question: r.question,
   criticality: r.criticality, weight: r.weight, evidence_required: !!r.evidence_required, applicability_code: r.applicability ?? null, layer: "sector",
@@ -252,7 +287,11 @@ async function responder(route) {
   if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
   if (url.pathname.startsWith("/auth/v1/user")) return corpo(usuario);
   if (url.pathname.startsWith("/auth/v1/")) return corpo({});
-  if (url.pathname.startsWith("/storage/v1/")) return corpo({ signedURL: "/favicon.ico", signedUrl: "/favicon.ico" });
+  if (url.pathname.startsWith("/storage/v1/object/sign/") && req.method() === "GET") {
+    return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" },
+      body: readFileSync(path.join(RAIZ, "public", "logo-hgni.png")) });
+  }
+  if (url.pathname.startsWith("/storage/v1/")) return corpo({ signedURL: "/object/sign/diagnosis-evidence/foto.png?token=simulado", signedUrl: "/object/sign/diagnosis-evidence/foto.png?token=simulado" });
   const m = url.pathname.match(/^\/rest\/v1\/(rpc\/)?([a-z0-9_]+)/);
   if (!m) return corpo({});
   if (m[1]) {
@@ -283,6 +322,15 @@ const telas = [
   { nome: "05b-planos-de-acao", url: "/diagnostico-situacional/planos", tam: "desktop" },
   { nome: "06-painel-executivo", url: "/diagnostico-situacional", tam: "desktop" },
   { nome: "06b-painel-celular", url: "/diagnostico-situacional", tam: "mobile" },
+  { nome: "07-ciclo-setores", url: `/diagnostico-situacional/ciclos/${C}`, tam: "desktop" },
+  { nome: "07b-cadastrar-setores", url: `/diagnostico-situacional/ciclos/${C}`, tam: "desktop", acao: (pg) => pg.getByRole("button", { name: "Cadastrar setores" }).click() },
+  { nome: "07c-salas-do-setor", url: `/diagnostico-situacional/ciclos/${C}`, tam: "desktop", acao: (pg) => pg.getByRole("button", { name: /^Salas/ }).first().click() },
+  { nome: "08-antes-e-depois", url: "/diagnostico-situacional/planos", tam: "desktop", acao: (pg) => pg.getByRole("button", { name: "Antes e depois", exact: true }).first().click() },
+  { nome: "02b-analise-ia", url: `/diagnostico-situacional/ciclos/${C}/setores/${cycleSectors[0].id}`, tam: "desktop", janela: true,
+    acao: (pg) => pg.getByText("Análise por IA: normas e legislação").scrollIntoViewIfNeeded() },
+  { nome: "02c-fotos-e-salas", url: `/diagnostico-situacional/ciclos/${C}/setores/${cycleSectors[0].id}`, tam: "desktop", janela: true,
+    acao: (pg) => pg.getByText("Salas (6)").scrollIntoViewIfNeeded() },
+  { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
 
 async function esperarServidor(url, ms = 60000) {
@@ -301,7 +349,8 @@ try {
   // usa o Chromium do sistema quando a versão do Playwright do projeto não tem o seu navegador baixado
   const nav = await chromium.launch().catch(() => chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium", args: ["--headless", "--no-sandbox"] }));
   const erros = [];
-  for (const t of telas) {
+  const so = (process.env.SO_TELAS ?? "").split(",").filter(Boolean);
+  for (const t of telas.filter((x) => so.length === 0 || so.some((p) => x.nome.startsWith(p)))) {
     const ctx = await nav.newContext(t.tam === "mobile"
       ? { viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
       : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -316,10 +365,11 @@ try {
     pg.on("console", (m) => { if (m.type() === "error") erros.push(`${t.nome} (console): ${m.text().slice(0, 200)}`); });
     await pg.goto(`http://127.0.0.1:${PORTA}${t.url}`, { waitUntil: "networkidle" });
     await pg.waitForTimeout(4500); // gráficos animados terminam de desenhar
+    if (t.acao) { await t.acao(pg); await pg.waitForTimeout(1500); }
     // página inteira limitada a 3.500 px de altura (imagens muito altas não abrem em visualizadores)
     const altura = Math.min(3500, await pg.evaluate(() => document.documentElement.scrollHeight));
-    await pg.screenshot({ path: path.join(SAIDA, `${t.nome}.png`), fullPage: t.tam !== "mobile",
-      ...(t.tam !== "mobile" ? { clip: { x: 0, y: 0, width: 1440, height: altura } } : {}) });
+    await pg.screenshot({ path: path.join(SAIDA, `${t.nome}.png`), fullPage: t.tam !== "mobile" && !t.janela,
+      ...(t.tam !== "mobile" && !t.janela ? { clip: { x: 0, y: 0, width: 1440, height: altura } } : {}) });
     await ctx.close();
     console.log("ok", t.nome);
   }

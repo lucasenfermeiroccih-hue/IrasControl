@@ -78,10 +78,18 @@ export const ROLE_LABEL: Record<CycleRole | "admin", string> = {
 };
 
 export const ENVIRONMENT_TYPES: Record<string, string> = {
-  leito: "Leito", posto: "Posto de enfermagem", expurgo: "Expurgo", dml: "DML", isolamento: "Isolamento",
-  deposito: "Depósito", banheiro: "Banheiro", sala_procedimento: "Sala de procedimento", sala_tecnica: "Sala técnica",
-  outro: "Outro",
+  leito: "Leito", enfermaria: "Enfermaria", posto: "Posto de enfermagem", expurgo: "Expurgo", dml: "DML",
+  isolamento: "Isolamento", deposito: "Depósito", banheiro: "Banheiro", sala_procedimento: "Sala de procedimento",
+  sala_tecnica: "Sala técnica", consultorio: "Consultório", sala_espera: "Sala de espera", copa: "Copa",
+  rouparia: "Rouparia", vestiario: "Vestiário", corredor: "Corredor", area_externa: "Área externa",
+  administrativo: "Sala administrativa", outro: "Outro",
 };
+/** Domínios avaliados por padrão em cada sala (estrutura física, controle de infecção, limpeza, resíduos). */
+export const ROOM_DEFAULT_DOMAINS = ["D03", "D07", "D11", "D12"];
+/** Situações do ciclo em que setores e salas ainda podem ser ajustados. */
+export const CYCLE_ADJUSTABLE = ["draft", "planned", "in_progress"];
+/** Situações do setor em que a estrutura (classificação e salas) ainda muda. */
+export const SECTOR_ADJUSTABLE = ["not_started", "collecting", "evidence_pending", "returned"];
 export const SHIFTS: Record<string, string> = { manha: "Manhã", tarde: "Tarde", noite: "Noite", fim_de_semana: "Fim de semana" };
 
 /** Tipos aceitos como evidência (mesma lista do bucket e da função do servidor). */

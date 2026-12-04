@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronRight, CloudOff, GitMerge, Loader2, Smartphone, Star, XCircle } from "lucide-react";
+import { CalendarDays, ChevronRight, CloudOff, DoorOpen, GitMerge, Loader2, Smartphone, Star, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,7 +86,12 @@ export default function Coleta() {
   const aberto = !!cycle && ABERTO.includes(cycle.status);
 
   return (
-    <ModuleShell titulo="Coleta em campo" descricao="Escolha o setor. As respostas ficam salvas no aparelho mesmo sem internet." largura="max-w-3xl">
+    <ModuleShell titulo="Coleta em campo" descricao="Escolha o setor. As respostas ficam salvas no aparelho mesmo sem internet." largura="max-w-3xl"
+      acoes={cycleId && pode("diagnosis.cycles.manage") && ["draft", "planned", "in_progress"].includes(cycle?.status ?? "") ? (
+        <Button asChild size="sm" variant="outline" className="gap-1.5">
+          <Link to={`${BASE_ROUTE}/ciclos/${cycleId}`}><DoorOpen className="h-4 w-4" />Cadastrar setores e salas</Link>
+        </Button>
+      ) : undefined}>
       <div className="space-y-3">
         <FilaPendente />
         {isLoading || setores.isLoading ? (
