@@ -619,8 +619,7 @@ END;
 $$;
 
 -- O arquivo apagado do bucket (upload abortado) não pode estar registrado como foto
-DROP POLICY IF EXISTS "diagnosis_evidence_delete" ON storage.objects;
-CREATE POLICY "diagnosis_evidence_delete" ON storage.objects FOR DELETE TO authenticated
+ALTER POLICY "diagnosis_evidence_delete" ON storage.objects
 USING (bucket_id = 'diagnosis-evidence' AND public.diagnosis_storage_can(name, true)
        AND NOT EXISTS (SELECT 1 FROM public.diagnosis_evidences e WHERE e.storage_path = name)
        AND NOT EXISTS (SELECT 1 FROM public.diagnosis_photos f WHERE f.storage_path = name));
