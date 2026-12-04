@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, ListChecks, Loader2, Pencil, Plus } from "lucide-react";
+import { FileDown, History, ListChecks, Loader2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,6 +17,8 @@ import { ORDEM_PRIORIDADE } from "../calculations/risk";
 import { PriorityBadge } from "../components/Badges";
 import { EstadoVazio, ModuleShell } from "../components/ModuleShell";
 import { AcaoDialog } from "../components/gestao/AcaoDialog";
+import { AntesDepois } from "../components/fotos/AntesDepois";
+import { baixarRelatorioAntesDepois } from "../lib/antesDepoisDados";
 import { ACTION_STATUS_LABEL } from "../constants";
 import { useAccess, useCurrentCycle, useCycleSectors, useDiagContext, usePeople } from "../hooks/useDiagnosis";
 import { acaoAberta, acaoVencida, dataBR, diasEntre } from "../lib/relatorios";
@@ -88,7 +90,7 @@ function Andamento({ acao, aberto, onClose, podeEditar }: { acao: ActionPlan | n
 
 export default function Planos() {
   const { hospitalId, userId } = useDiagContext();
-  const { cycleId } = useCurrentCycle();
+  const { cycleId, cycle } = useCurrentCycle();
   const { pode } = useAccess(cycleId);
   const setores = useCycleSectors(cycleId);
   const pessoas = usePeople();
@@ -121,10 +123,34 @@ export default function Planos() {
     { rotulo: "Eficácia verificada", valor: todas.filter((a) => a.status === "validated").length },
   ];
   const podeGerir = pode("diagnosis.actions.manage");
+  const [gerandoAD, setGerandoAD] = useState(false);
+  const setorDe = (id: string | null) => (id ? nomeSetor.get(id) ?? "" : "");
+  const pessoaDe = (a: ActionPlan) => (a.who_user_id ? pessoas.nome(a.who_user_id) : a.who_name || "");
+  const relatorioAD = async () => {
+    if (!cycle) return;
+    setGerandoAD(true);
+    try {
+      const n = await baixarRelatorioAntesDepois({ ciclo: cycle, acoes: lista, nomeSetor: setorDe, nomePessoa: pessoaDe });
+      if (n === 0) toast.info("Nenhuma das ações filtradas tem fotos de antes ou depois");
+    } catch (e) {
+      toast.error("Não foi possível gerar o relatório", { description: (e as Error).message });
+    } finally {
+      setGerandoAD(false);
+    }
+  };
 
   return (
     <ModuleShell titulo="Planos de ação" descricao="5W2H: o quê, por quê, onde, quem, quando, como e quanto — com verificação de eficácia."
-      acoes={podeGerir ? <Button size="sm" onClick={() => setEditando({})}><Plus className="mr-1 h-4 w-4" />Nova ação</Button> : undefined}>
+      acoes={
+        <div className="flex flex-wrap gap-2">
+          {cycleId && (
+            <Button size="sm" variant="outline" onClick={relatorioAD} disabled={gerandoAD}>
+              {gerandoAD ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileDown className="mr-1 h-4 w-4" />}Antes e depois (PDF)
+            </Button>
+          )}
+          {podeGerir && <Button size="sm" onClick={() => setEditando({})}><Plus className="mr-1 h-4 w-4" />Nova ação</Button>}
+        </div>
+      }>
       {!cycleId ? <EstadoVazio titulo="Nenhum ciclo" texto="Crie um ciclo para registrar planos de ação." /> : (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -212,6 +238,7 @@ export default function Planos() {
                         <div className="flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" onClick={() => setEditando(a)}><Pencil className="mr-1 h-3.5 w-3.5" />{podeGerir ? "Editar" : "Ver"}</Button>
                           <Button size="sm" variant="outline" onClick={() => setAndamento(a)}><History className="mr-1 h-3.5 w-3.5" />Andamento</Button>
+                          {cycle && <AntesDepois acao={a} ciclo={cycle} podeEnviar={podeGerir} nomeSetor={setorDe} nomePessoa={pessoaDe} />}
                         </div>
                       </CardContent>
                     </Card>

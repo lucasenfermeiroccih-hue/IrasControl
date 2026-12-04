@@ -1,6 +1,6 @@
 -- =====================================================================
 -- ROLLBACK do módulo Diagnóstico Situacional (migrações 20261203130000,
--- 20261203131000 e 20261203132000).
+-- 20261203131000, 20261203132000, 20261203140000 e 20261204100000).
 --
 -- APAGA TODOS OS DADOS DO MÓDULO. Antes de rodar:
 --   1) prefira desligar o módulo (diagnosis_module_installations.is_active = false
@@ -34,6 +34,8 @@ DELETE FROM public.permission_catalog WHERE key LIKE 'diagnosis.%';
 
 -- Gatilhos de imutabilidade impediriam apagar linhas; DROP TABLE não passa por eles.
 DROP TABLE IF EXISTS
+  public.diagnosis_ai_analyses,
+  public.diagnosis_photos,
   public.diagnosis_sync_mutations,
   public.diagnosis_audit_log,
   public.diagnosis_alerts,

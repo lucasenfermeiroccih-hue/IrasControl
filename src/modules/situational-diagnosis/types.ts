@@ -19,9 +19,35 @@ export interface Cycle {
 export interface CycleSector {
   id: string; hospital_id: string; cycle_id: string; code: string; name: string; macrogroup: string | null;
   environmental_class: string | null; status: string; is_pilot: boolean; sector_id: string | null;
-  scheduled_on: string | null; p0_ack_at: string | null;
+  scheduled_on: string | null; p0_ack_at: string | null; tags?: string[]; reference_code?: string | null;
 }
-export interface CycleEnvironment { id: string; cycle_sector_id: string; name: string; environment_type: string }
+export interface CycleEnvironment {
+  id: string; cycle_sector_id: string; name: string; environment_type: string; notes?: string | null; domain_codes?: string[];
+}
+/** Foto do setor (com ou sem sala) ou de antes/depois de uma ação. */
+export interface DiagnosisPhoto {
+  id: string; hospital_id: string; cycle_id: string; cycle_sector_id: string | null; cycle_environment_id: string | null;
+  action_id: string | null; phase: "setor" | "antes" | "depois"; storage_path: string; file_name: string | null;
+  mime_type: string; size_bytes: number; caption: string | null; taken_on: string | null; contains_personal_data: boolean;
+  privacy_status: "ok" | "pending_review" | "blocked"; uploaded_by: string | null; created_at: string;
+}
+export interface AiNorma {
+  norma: string; tema?: string; situacao: "atende" | "atende_parcialmente" | "nao_atende" | "sem_dados";
+  comentario?: string; requisitos?: string[];
+}
+export interface AiAcao5w2h {
+  what: string; why: string; where: string; who: string; when_days: number; how: string; how_much?: string;
+  priority: "P0" | "P1" | "P2" | "P3"; requisitos?: string[]; norma?: string;
+}
+export interface AiResultado {
+  resumo: string; enquadramento: "adequado" | "parcialmente_adequado" | "inadequado" | "dados_insuficientes";
+  normas: AiNorma[]; lacunas_criticas: { requisito?: string; descricao: string; norma?: string }[];
+  pontos_fortes: string[]; recomendacoes: string[]; acoes_5w2h: AiAcao5w2h[]; limitacoes: string; fotos_analisadas?: number;
+}
+export interface AiAnalysis {
+  id: string; cycle_id: string; cycle_sector_id: string; model: string; answered_items: number; total_items: number;
+  result: AiResultado; created_by: string | null; created_at: string;
+}
 export interface CycleMember {
   id: string; cycle_id: string; user_id: string; role: string; cycle_sector_id: string | null;
 }

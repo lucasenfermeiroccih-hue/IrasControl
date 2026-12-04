@@ -11,6 +11,13 @@ existente é alterada; só há inserções em `permission_catalog`,
 | 1 | `supabase/migrations/20261203130000_diagnostico_situacional_schema.sql` | 22 tabelas, índices, funções de permissão, gatilhos (tenant, ciclo encerrado, modelo publicado, log imutável), RLS e grants |
 | 2 | `supabase/migrations/20261203131000_diagnostico_situacional_funcoes.sql` | regras de negócio no servidor: importação de modelo, ciclo, geração de itens, resposta, envio, revisão, validação, evidências, alertas, métricas, acesso |
 | 3 | `supabase/migrations/20261203132000_diagnostico_situacional_storage_catalogo.sql` | bucket privado `diagnosis-evidence` (10 MB, MIME restrito) e políticas, 15 permissões `diagnosis.*`, cartão do Marketplace |
+| 4 | `supabase/migrations/20261203140000_diagnostico_coleta_coordenador.sql` | coordenador também pode abrir a coleta |
+| 5 | `supabase/migrations/20261204100000_diagnostico_setores_salas_fotos_ia.sql` | ajustar setores e salas com a coleta aberta, setor de referência, itens por sala, fotos (setor, sala, antes/depois) e análises de IA |
+
+Depois da migração 5, publicar a função `supabase/functions/diagnosis-ai-analysis`
+(usa a chave `OPENAI_API_KEY` já configurada para as outras funções de IA;
+modelo padrão `gpt-4o-mini`, trocável pela variável `DIAGNOSIS_AI_MODEL`).
+O código das telas novas depende da migração 5: aplique-a antes de publicar o front.
 
 > A migração `20261203120000_remove_modulo_higiene_logistica.sql` (remoção do
 > módulo antigo de limpeza) é independente e **continua pendente**; não é

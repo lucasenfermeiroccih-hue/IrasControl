@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, Filter, List, Loader2, Send, SquareStack } from "lucide-react";
+import { ArrowLeft, Camera, ChevronLeft, ChevronRight, Filter, List, Loader2, Send, SquareStack } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,6 +16,7 @@ import { ModuleShell, EstadoVazio } from "../components/ModuleShell";
 import { AbrirColeta } from "../components/coleta/AbrirColeta";
 import { PriorityBadge, SectorStatusBadge, StatusBadge } from "../components/Badges";
 import { EditorItem, EstadoItem } from "../components/coleta/EditorItem";
+import { GaleriaFotos } from "../components/fotos/GaleriaFotos";
 import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RESPONSE_STATUSES } from "../constants";
 import {
   getCycle, listCycleRequirements, listEnvironments, listEvidences, listResponses, submitSector,
@@ -102,6 +103,7 @@ export default function ColetaSetor() {
 
   const [filtros, setFiltros] = useState<FiltrosColeta>(FILTROS_VAZIOS);
   const [verFiltros, setVerFiltros] = useState(false);
+  const [verFotos, setVerFotos] = useState(false);
   const [modo, setModo] = useState<"um" | "lista">("um");
   const visiveis = useMemo(() => filtrarItens(itens, filtros), [itens, filtros]);
   const [atualId, setAtualId] = useState<string | null>(null);
@@ -245,7 +247,12 @@ export default function ColetaSetor() {
                 <Button asChild variant="ghost" size="sm" className="h-11 px-2">
                   <Link to={`${BASE_ROUTE}/coleta`}><ArrowLeft className="mr-1 h-4 w-4" />Setores</Link>
                 </Button>
-                <SectorStatusBadge status={setor.data.status} />
+                <div className="flex items-center gap-2">
+                  <Button variant={verFotos ? "secondary" : "outline"} size="sm" className="h-9 gap-1" onClick={() => setVerFotos((v) => !v)} aria-label="Fotos do setor">
+                    <Camera className="h-4 w-4" />Fotos
+                  </Button>
+                  <SectorStatusBadge status={setor.data.status} />
+                </div>
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <Progress value={(respondidos / itens.length) * 100} className="h-2 flex-1" />
@@ -293,9 +300,9 @@ export default function ColetaSetor() {
                   </Select>
                   {(ambientes.data ?? []).some((a) => a.cycle_sector_id === sectorId) && (
                     <Select value={filtros.ambiente || "todos"} onValueChange={(v) => setFiltros((f) => ({ ...f, ambiente: v === "todos" ? "" : v }))}>
-                      <SelectTrigger className="h-11"><SelectValue placeholder="Ambiente" /></SelectTrigger>
+                      <SelectTrigger className="h-11"><SelectValue placeholder="Sala" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="todos">Setor e ambientes</SelectItem>
+                        <SelectItem value="todos">Setor e salas</SelectItem>
                         <SelectItem value="setor">Só nível do setor</SelectItem>
                         {(ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId)
                           .map((a) => <SelectItem key={a.id} value={a.id}>{nomeAmbiente.get(a.id)}</SelectItem>)}
@@ -309,6 +316,16 @@ export default function ColetaSetor() {
               )}
             </CardContent>
           </Card>
+
+          {verFotos && (
+            <Card>
+              <CardContent className="p-3">
+                <GaleriaFotos hospitalId={setor.data.hospital_id} cycleId={setor.data.cycle_id} sectorId={setor.data.id} phase="setor"
+                  salas={(ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId)}
+                  podeEnviar={editavel && pode("diagnosis.evidence.upload")} titulo="Fotos do setor e das salas" compacta />
+              </CardContent>
+            </Card>
+          )}
 
           {visiveis.length === 0 ? (
             <EstadoVazio titulo="Nenhum item com esses filtros" />

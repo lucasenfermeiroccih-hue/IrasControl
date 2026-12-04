@@ -20,10 +20,12 @@ import { useAccess, useCycleSectors, useDiagContext, useMetrics, usePeople } fro
 import {
   ackAlert, addMember, getCycle, listAlerts, listAuditLog, listEnvironments, listMembers, listTemplates, removeMember, setCycleStatus,
 } from "../api";
-import { BASE_ROUTE, CYCLE_ROLES, ENVIRONMENT_TYPES, ROLE_LABEL, SHIFTS, type CycleRole } from "../constants";
+import { BASE_ROUTE, CYCLE_ADJUSTABLE, CYCLE_ROLES, ENVIRONMENT_TYPES, ROLE_LABEL, SHIFTS, type CycleRole } from "../constants";
 import { cobertura, conformidade, pct } from "../calculations";
 import { TRANSICOES, exigeMotivo, permissaoDaTransicao } from "../components/ciclos/transicoes";
 import { descreverLog } from "../components/ciclos/historico";
+import { CadastrarSetores } from "../components/ciclos/CadastrarSetores";
+import { EditarSetor, SalasDoSetor } from "../components/ciclos/AjustesSetor";
 
 const msg = (e: unknown) => (e as Error)?.message ?? String(e);
 const data = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR") : "—");
@@ -70,6 +72,8 @@ export default function CicloDetalhe() {
   const opcoes = (TRANSICOES[c.status] ?? []).filter((t) => pode(permissaoDaTransicao(c.status, t.para)));
   const podeEquipe = pode("diagnosis.cycles.manage") && !["closed", "archived"].includes(c.status);
   const papelComSetor = novo.role === "evaluator" || novo.role === "manager";
+  const podeAjustar = pode("diagnosis.cycles.manage") && CYCLE_ADJUSTABLE.includes(c.status);
+  const salasDe = (id: string) => (ambientes.data ?? []).filter((a) => a.cycle_sector_id === id);
 
   const incluir = async () => {
     if (!novo.user_id || !hospitalId) { toast.error("Escolha a pessoa"); return; }
@@ -105,15 +109,22 @@ export default function CicloDetalhe() {
         <TabsList className="h-auto w-full flex-wrap justify-start">
           <TabsTrigger value="setores">Setores</TabsTrigger>
           <TabsTrigger value="equipe">Equipe</TabsTrigger>
-          <TabsTrigger value="ambientes">Ambientes</TabsTrigger>
+          <TabsTrigger value="ambientes">Salas</TabsTrigger>
           <TabsTrigger value="alertas" className="gap-1">Alertas{(alertas.data?.length ?? 0) > 0 && <Badge variant="destructive" className="h-5 px-1.5">{alertas.data?.length}</Badge>}</TabsTrigger>
           {podeLog && <TabsTrigger value="historico">Histórico</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="setores" className="space-y-2">
-          {(setores.data ?? []).length === 0 ? <EstadoVazio titulo="Sem setores" /> : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {(setores.data ?? []).length} setores · {(ambientes.data ?? []).length} salas
+              {podeAjustar ? "" : " · setores e salas só mudam com o ciclo em rascunho, planejado ou em coleta"}
+            </p>
+            {podeAjustar && <CadastrarSetores cycleId={cycleId} templateId={c.template_id} status={c.status} existentes={setores.data ?? []} />}
+          </div>
+          {(setores.data ?? []).length === 0 ? <EstadoVazio titulo="Sem setores" texto="Use “Cadastrar setores” para incluir os setores do diagnóstico." /> : (
             <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-[820px] text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                   <tr><th className="p-2">Setor</th><th className="p-2">Status</th><th className="p-2 text-right">Cobertura</th>
                     <th className="p-2 text-right">Conformidade</th><th className="p-2 text-right">P0/P1</th><th className="p-2" /></tr>
@@ -124,7 +135,7 @@ export default function CicloDetalhe() {
                     return (
                       <tr key={s.id} className="border-t">
                         <td className="p-2"><span className="font-medium">{s.name}</span>{s.is_pilot && <Badge variant="secondary" className="ml-2">piloto</Badge>}
-                          <span className="block text-xs text-muted-foreground">{s.code}{s.scheduled_on ? ` · ${data(s.scheduled_on)}` : ""}</span></td>
+                          <span className="block text-xs text-muted-foreground">{s.code}{s.reference_code ? ` (requisitos de ${s.reference_code})` : ""}{s.scheduled_on ? ` · ${data(s.scheduled_on)}` : ""}</span></td>
                         <td className="p-2"><SectorStatusBadge status={s.status} /></td>
                         <td className="p-2 text-right font-mono">{m ? pct(cobertura(m)) : "—"}</td>
                         <td className="p-2 text-right font-mono">{m ? pct(conformidade(m)) : "—"}</td>
@@ -134,6 +145,8 @@ export default function CicloDetalhe() {
                           {m && m.p0 + m.p1 === 0 && <span className="text-muted-foreground">—</span>}
                         </td>
                         <td className="p-2 text-right whitespace-nowrap">
+                          <SalasDoSetor setor={s} salas={salasDe(s.id)} templateId={c.template_id} podeAjustar={podeAjustar} />
+                          {podeAjustar && <EditarSetor setor={s} templateId={c.template_id} />}
                           <Button asChild size="sm" variant="ghost" className="h-8 gap-1"><Link to={`${BASE_ROUTE}/coleta/${s.id}`}><Smartphone className="h-4 w-4" />Coleta</Link></Button>
                           <Button asChild size="sm" variant="outline" className="h-8"><Link to={`${BASE_ROUTE}/ciclos/${cycleId}/setores/${s.id}`}>Abrir</Link></Button>
                         </td>
@@ -187,16 +200,28 @@ export default function CicloDetalhe() {
         </TabsContent>
 
         <TabsContent value="ambientes">
-          {(ambientes.data ?? []).length === 0 ? <EstadoVazio titulo="Sem ambientes cadastrados" texto="Os itens são avaliados no nível do setor." /> : (
-            <ul className="divide-y rounded-xl border">
-              {(ambientes.data ?? []).map((a) => (
-                <li key={a.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                  <span className="flex-1">{a.name}</span>
-                  <Badge variant="outline">{ENVIRONMENT_TYPES[a.environment_type] ?? a.environment_type}</Badge>
-                  <span className="text-xs text-muted-foreground">{nomeSetor.get(a.cycle_sector_id)}</span>
-                </li>
+          {(ambientes.data ?? []).length === 0 ? (
+            <EstadoVazio titulo="Sem salas cadastradas" texto="Na aba Setores, use o botão “Salas” de cada setor para cadastrar as salas e avaliar uma a uma." />
+          ) : (
+            <div className="space-y-3">
+              {(setores.data ?? []).filter((s) => salasDe(s.id).length > 0).map((s) => (
+                <div key={s.id} className="rounded-xl border">
+                  <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 text-sm font-medium">
+                    <span>{s.name} · {salasDe(s.id).length} salas</span>
+                    <SalasDoSetor setor={s} salas={salasDe(s.id)} templateId={c.template_id} podeAjustar={podeAjustar} />
+                  </div>
+                  <ul className="divide-y">
+                    {salasDe(s.id).map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                        <span className="flex-1">{a.name}</span>
+                        <Badge variant="outline">{ENVIRONMENT_TYPES[a.environment_type] ?? a.environment_type}</Badge>
+                        <span className="text-xs text-muted-foreground">{(a.domain_codes ?? []).join(" · ") || "sem domínios"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </TabsContent>
 
