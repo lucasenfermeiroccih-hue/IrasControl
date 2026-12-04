@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Camera, ChevronLeft, ChevronRight, Filter, List, Loader2, Send, SquareStack } from "lucide-react";
+import { ArrowLeft, Camera, ChevronLeft, DoorOpen, ChevronRight, Filter, List, Loader2, Send, SquareStack } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,6 +17,7 @@ import { AbrirColeta } from "../components/coleta/AbrirColeta";
 import { PriorityBadge, SectorStatusBadge, StatusBadge } from "../components/Badges";
 import { EditorItem, EstadoItem } from "../components/coleta/EditorItem";
 import { GaleriaFotos } from "../components/fotos/GaleriaFotos";
+import { SalasDoSetor } from "../components/ciclos/AjustesSetor";
 import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RESPONSE_STATUSES } from "../constants";
 import {
   getCycle, listCycleRequirements, listEnvironments, listEvidences, listResponses, submitSector,
@@ -247,7 +248,12 @@ export default function ColetaSetor() {
                 <Button asChild variant="ghost" size="sm" className="h-11 px-2">
                   <Link to={`${BASE_ROUTE}/coleta`}><ArrowLeft className="mr-1 h-4 w-4" />Setores</Link>
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {ciclo.data && pode("diagnosis.cycles.manage") && ["draft", "planned", "in_progress"].includes(ciclo.data.status) && (
+                    <SalasDoSetor setor={setor.data} templateId={ciclo.data.template_id} podeAjustar
+                      salas={(ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId)}
+                      gatilho={<Button variant="outline" size="sm" className="h-9 gap-1" aria-label="Cadastrar salas"><DoorOpen className="h-4 w-4" />Salas</Button>} />
+                  )}
                   <Button variant={verFotos ? "secondary" : "outline"} size="sm" className="h-9 gap-1" onClick={() => setVerFotos((v) => !v)} aria-label="Fotos do setor">
                     <Camera className="h-4 w-4" />Fotos
                   </Button>

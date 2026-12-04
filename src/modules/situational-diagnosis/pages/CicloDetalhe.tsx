@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, BellRing, Check, History, Loader2, Plus, Smartphone, Trash2, Undo2, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, BellRing, Check, DoorOpen, History, Loader2, Plus, Smartphone, Trash2, Undo2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,7 @@ import { TRANSICOES, exigeMotivo, permissaoDaTransicao } from "../components/cic
 import { descreverLog } from "../components/ciclos/historico";
 import { CadastrarSetores } from "../components/ciclos/CadastrarSetores";
 import { EditarSetor, SalasDoSetor } from "../components/ciclos/AjustesSetor";
+import { IconeSala } from "../components/ciclos/TipoSala";
 
 const msg = (e: unknown) => (e as Error)?.message ?? String(e);
 const data = (d: string | null) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("pt-BR") : "—");
@@ -199,26 +200,31 @@ export default function CicloDetalhe() {
           )}
         </TabsContent>
 
-        <TabsContent value="ambientes">
-          {(ambientes.data ?? []).length === 0 ? (
-            <EstadoVazio titulo="Sem salas cadastradas" texto="Na aba Setores, use o botão “Salas” de cada setor para cadastrar as salas e avaliar uma a uma." />
-          ) : (
-            <div className="space-y-3">
-              {(setores.data ?? []).filter((s) => salasDe(s.id).length > 0).map((s) => (
+        <TabsContent value="ambientes" className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {(() => { const n = (ambientes.data ?? []).length; const k = (setores.data ?? []).filter((s) => salasDe(s.id).length > 0).length;
+              return `${n} ${n === 1 ? "sala" : "salas"} em ${k} ${k === 1 ? "setor" : "setores"}.`; })()}
+            {podeAjustar ? " Toque em “Cadastrar salas” no setor. Na vistoria, o mesmo botão aparece na tela de coleta do setor." : ""}
+          </p>
+          {(setores.data ?? []).length === 0 ? <EstadoVazio titulo="Sem setores" /> : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {(setores.data ?? []).map((s) => (
                 <div key={s.id} className="rounded-xl border">
-                  <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 text-sm font-medium">
-                    <span>{s.name} · {salasDe(s.id).length} salas</span>
-                    <SalasDoSetor setor={s} salas={salasDe(s.id)} templateId={c.template_id} podeAjustar={podeAjustar} />
+                  <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
+                    <span className="min-w-0 truncate text-sm font-medium">{s.name}<span className="ml-1 font-normal text-muted-foreground">· {salasDe(s.id).length}</span></span>
+                    <SalasDoSetor setor={s} salas={salasDe(s.id)} templateId={c.template_id} podeAjustar={podeAjustar}
+                      gatilho={<Button size="sm" variant={podeAjustar ? "outline" : "ghost"} className="h-8 shrink-0 gap-1">
+                        {podeAjustar ? <Plus className="h-4 w-4" /> : <DoorOpen className="h-4 w-4" />}{podeAjustar ? "Cadastrar salas" : "Ver salas"}</Button>} />
                   </div>
-                  <ul className="divide-y">
-                    {salasDe(s.id).map((a) => (
-                      <li key={a.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-                        <span className="flex-1">{a.name}</span>
-                        <Badge variant="outline">{ENVIRONMENT_TYPES[a.environment_type] ?? a.environment_type}</Badge>
-                        <span className="text-xs text-muted-foreground">{(a.domain_codes ?? []).join(" · ") || "sem domínios"}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {salasDe(s.id).length === 0 ? <p className="px-3 py-2 text-xs text-muted-foreground">Nenhuma sala cadastrada.</p> : (
+                    <ul className="flex flex-wrap gap-1.5 p-2">
+                      {salasDe(s.id).map((a) => (
+                        <li key={a.id} className="flex items-center gap-1 rounded-md border px-2 py-1 text-xs" title={`${ENVIRONMENT_TYPES[a.environment_type] ?? a.environment_type} · ${(a.domain_codes ?? []).join(" · ") || "sem domínios"}`}>
+                          <IconeSala tipo={a.environment_type} className="h-3.5 w-3.5 text-muted-foreground" />{a.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>
