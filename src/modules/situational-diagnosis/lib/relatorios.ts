@@ -48,14 +48,25 @@ export const normalizar = (s: string | null | undefined) =>
   (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export interface Tabela { colunas: string[]; linhas: Celula[][] }
-export interface Secao { titulo: string; paragrafos?: string[]; tabela?: Tabela }
+/** Foto já comprimida para o PDF (data URL JPEG) com a legenda que vai embaixo dela. */
+export interface FotoRelatorio { dataUrl: string; legenda: string }
+/** Fotos só entram no PDF; na planilha a seção vira um parágrafo com a contagem. */
+export interface Secao { titulo: string; paragrafos?: string[]; tabela?: Tabela; fotos?: FotoRelatorio[] }
 export interface Documento { tipo: TipoRelatorio; titulo: string; subtitulo: string; secoes: Secao[]; rodape: string; arquivo: string }
 
 export interface ValidacaoSetor {
   cycle_sector_id: string; manager_id: string; decision: string; statement: string | null; strengths: string | null;
   counter_evidence: string | null; p0_acknowledged: boolean; created_at: string;
 }
-export interface ItemSetor { code: string; question: string; domain_name: string; status: string | null; finding: string | null; priority: Priority | null }
+export interface ItemSetor {
+  code: string; question: string; domain_name: string; status: string | null; finding: string | null; priority: Priority | null;
+  /** referência legal do requisito (texto livre do modelo) */
+  reference?: string | null;
+  /** nome da sala, quando o item é de uma sala; vazio = geral do setor */
+  sala?: string | null;
+  /** nome do setor (relatório técnico, com itens de vários setores) */
+  setor?: string | null;
+}
 
 export interface FonteRelatorio {
   cycle: { code: string; name: string; status: string; starts_on: string | null; ends_on: string | null };
@@ -66,6 +77,12 @@ export interface FonteRelatorio {
   referencias?: { code: string; reference: string | null }[];
   validacoes?: ValidacaoSetor[];
   itensSetor?: ItemSetor[];
+  /** itens NC/PC/NO de todos os setores (relatório técnico) */
+  itensCiclo?: ItemSetor[];
+  /** fotos do setor e das salas, já comprimidas (PDF setorial) */
+  fotosSetor?: FotoRelatorio[];
+  /** fotos das evidências dos itens NC/PC (PDF setorial) */
+  fotosNC?: FotoRelatorio[];
   /** ciclos do mais antigo ao atual (inclui o atual) */
   historico?: { code: string; name: string; status: string; metrics: Metrics }[];
   /** domínio do risco (pelo item ligado), para os recortes temáticos */
@@ -120,6 +137,54 @@ const tabelaAcoes = (f: FonteRelatorio, lista: ActionPlan[]): Tabela => ({
     a.effectiveness_result === "effective" ? "Eficaz" : a.effectiveness_result === "partially_effective" ? "Parcial"
       : a.effectiveness_result === "not_effective" ? "Não eficaz" : ""]),
 });
+
+// ------------------------------------------------------------------ legislação
+export const SEM_REFERENCIA = "sem referência informada";
+/** Referência legal do item como aparece no relatório: nunca inventada. */
+export const legislacao = (r: string | null | undefined) => (r ?? "").trim() || SEM_REFERENCIA;
+const ehNcOuPc = (i: Pick<ItemSetor, "status">) => i.status === "NC" || i.status === "PC";
+
+/**
+ * Não conformidades (NC e PC) agrupadas por norma e setor. Conta exatamente os
+ * itens NC/PC da lista recebida, então o total bate com a lista do relatório.
+ */
+export function ncPorNorma(itens: ItemSetor[]): { tabela: Tabela; nc: number; pc: number } {
+  const grupos = new Map<string, { norma: string; setor: string; nc: number; pc: number }>();
+  let nc = 0;
+  let pc = 0;
+  for (const i of itens.filter(ehNcOuPc)) {
+    const norma = legislacao(i.reference);
+    const setor = i.setor ?? "";
+    const k = `${normalizar(norma)}|${setor}`;
+    const g = grupos.get(k) ?? { norma, setor, nc: 0, pc: 0 };
+    if (i.status === "NC") { g.nc += 1; nc += 1; } else { g.pc += 1; pc += 1; }
+    grupos.set(k, g);
+  }
+  const linhas = [...grupos.values()]
+    .sort((a, b) => b.nc + b.pc - (a.nc + a.pc) || b.nc - a.nc || a.norma.localeCompare(b.norma, "pt-BR") || a.setor.localeCompare(b.setor, "pt-BR"));
+  const comSetor = linhas.some((g) => g.setor);
+  return {
+    nc, pc,
+    tabela: {
+      colunas: comSetor ? ["Norma / referência", "Setor", "NC", "PC", "Total"] : ["Norma / referência", "NC", "PC", "Total"],
+      linhas: [
+        ...linhas.map((g) => (comSetor ? [g.norma, g.setor, g.nc, g.pc, g.nc + g.pc] : [g.norma, g.nc, g.pc, g.nc + g.pc])),
+        ...(linhas.length ? [comSetor ? ["Total", "", nc, pc, nc + pc] : ["Total", nc, pc, nc + pc]] : []),
+      ],
+    },
+  };
+}
+
+function secaoNcPorNorma(itens: ItemSetor[]): Secao {
+  const r = ncPorNorma(itens);
+  return {
+    titulo: "Não conformidades por norma",
+    paragrafos: [r.nc + r.pc
+      ? `${r.nc} NC e ${r.pc} PC, agrupadas pela referência legal registrada em cada requisito (os mesmos itens da lista de não conformidades). Requisito sem referência aparece como "${SEM_REFERENCIA}".`
+      : "Nenhuma NC ou PC registrada."],
+    tabela: r.tabela,
+  };
+}
 
 /** Potencialidades: domínios com maior conformidade (só os avaliados). */
 export function potencialidades(m: Metrics, n = 5) {
@@ -233,11 +298,18 @@ function tecnico(f: FonteRelatorio): Secao[] {
     { titulo: "Evidências", paragrafos: [`Evidências em revisão de privacidade: ${m.evidence_pending_privacy}.`],
       tabela: { colunas: ["Setor", "Itens avaliados (C/PC/NC)", "Com evidência", "NO", "Qualidade (%)"],
         linhas: m.sectors.map((s) => [s.name, s.c + s.pc + s.nc, s.with_ev, s.no, p1(qualidadeEvidencia(s))]) } },
+    ...(f.itensCiclo ? [
+      { titulo: "Não conformidades (NC e PC)", paragrafos: f.itensCiclo.some(ehNcOuPc) ? undefined : ["Nenhuma NC ou PC registrada."],
+        tabela: { colunas: ["Setor", "Sala", "Requisito", "Domínio", "Status", "Prioridade", "Legislação", "Achado"],
+          linhas: f.itensCiclo.filter(ehNcOuPc).map((i) => [i.setor ?? "", i.sala || "Geral do setor", i.code, i.domain_name, i.status,
+            i.priority ?? "", legislacao(i.reference), i.finding ?? ""]) } },
+      secaoNcPorNorma(f.itensCiclo),
+    ] : []),
     { titulo: "Referências", paragrafos: refs.length ? undefined : ["Sem referências registradas nos requisitos."],
       tabela: { colunas: ["Requisito", "Referência"], linhas: refs.map((r) => [r.code, r.reference ?? ""]) } },
     { titulo: "Riscos", tabela: tabelaRiscos(f, f.risks) },
     { titulo: "Ações", tabela: tabelaAcoes(f, f.actions) },
-    { titulo: "Anexos", paragrafos: ["As evidências ficam no armazenamento privado do módulo e são abertas por link temporário no sistema; este relatório não reproduz imagens nem dados de pacientes."] },
+    { titulo: "Anexos", paragrafos: ["As evidências ficam no armazenamento privado do módulo e são abertas por link temporário no sistema; este relatório não reproduz imagens nem dados de pacientes. As fotos de cada setor saem no relatório setorial."] },
   ];
 }
 
@@ -264,14 +336,20 @@ function setorial(f: FonteRelatorio): Secao[] {
       tabela: { colunas: ["Domínio", "Conformidade (%)", "Itens respondidos"], linhas: fortes.map((c) => [c.nome, p1(c.conf), c.answered]) } },
     { titulo: "Não conformidades e lacunas", paragrafos: [`Não observados (NO) no setor: ${s.no}.`],
       tabela: itens.length
-        ? { colunas: ["Requisito", "Domínio", "Status", "Prioridade", "Achado"], linhas: itens.map((i) => [i.code, i.domain_name, i.status, i.priority ?? "", i.finding ?? ""]) }
+        ? { colunas: ["Requisito", "Sala", "Domínio", "Status", "Prioridade", "Legislação", "Achado"],
+            linhas: itens.map((i) => [i.code, i.sala || "Geral do setor", i.domain_name, i.status, i.priority ?? "", legislacao(i.reference), i.finding ?? ""]) }
         : { colunas: ["Domínio", "NC", "PC", "Conformidade (%)"], linhas: lacunas.map((c) => [c.nome, c.nc, c.pc, p1(c.conf)]) } },
+    ...(f.itensSetor ? [secaoNcPorNorma(f.itensSetor)] : []),
     { titulo: "Riscos do setor", tabela: tabelaRiscos(f, riscos) },
     { titulo: "Plano do gestor", tabela: tabelaAcoes(f, f.actions.filter((a) => a.cycle_sector_id === s.id)) },
     { titulo: "Manifestação e validação", paragrafos: vals.length ? undefined : ["Sem manifestação do gestor registrada."],
       tabela: { colunas: ["Data e hora", "Gestor", "Decisão", "Manifestação", "Pontos fortes", "Contraprova", "Ciência de P0"],
         linhas: vals.map((v) => [new Date(v.created_at).toLocaleString("pt-BR"), pessoa(f, v.manager_id), DEC[v.decision] ?? v.decision,
           v.statement ?? "", v.strengths ?? "", v.counter_evidence ?? "", v.p0_acknowledged ? "Sim" : "Não"]) } },
+    ...(f.fotosSetor?.length ? [{ titulo: "Fotos do setor e das salas", fotos: f.fotosSetor,
+      paragrafos: [`${f.fotosSetor.length} foto(s): até 3 do geral do setor e até 2 por sala. Fotos em revisão de privacidade ou bloqueadas não entram.`] }] : []),
+    ...(f.fotosNC?.length ? [{ titulo: "Fotos das não conformidades", fotos: f.fotosNC,
+      paragrafos: [`${f.fotosNC.length} foto(s) anexadas como evidência de itens NC ou PC, até 2 por item.`] }] : []),
   ];
 }
 
@@ -380,7 +458,7 @@ export function montarRelatorio(tipo: TipoRelatorio, f: FonteRelatorio): Documen
 export function documentoParaAbas(doc: Documento): Aba[] {
   const resumo: Celula[][] = [[doc.titulo], [doc.subtitulo], []];
   for (const s of doc.secoes) {
-    if (!s.paragrafos?.length) continue;
+    if (!s.paragrafos?.length || s.fotos?.length) continue;
     resumo.push([s.titulo]);
     for (const p of s.paragrafos) resumo.push([p]);
     resumo.push([]);

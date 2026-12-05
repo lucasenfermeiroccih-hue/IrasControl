@@ -17,6 +17,7 @@ import { AbrirColeta } from "../components/coleta/AbrirColeta";
 import { PriorityBadge, SectorStatusBadge, StatusBadge } from "../components/Badges";
 import { EditorItem, EstadoItem } from "../components/coleta/EditorItem";
 import { GaleriaFotos } from "../components/fotos/GaleriaFotos";
+import { AvisoSemInternet } from "../components/coleta/AvisoSemInternet";
 import { SalasDoSetor } from "../components/ciclos/AjustesSetor";
 import { IconeSala } from "../components/ciclos/TipoSala";
 import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RESPONSE_STATUSES } from "../constants";
@@ -362,6 +363,8 @@ export default function ColetaSetor() {
               )}
             </CardContent>
           </Card>
+
+          {!sync.online && <AvisoSemInternet online={false} />}
 
           {verFotos && (
             <Card>

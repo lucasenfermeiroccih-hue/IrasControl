@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { getMetrics, listActions, listCycleRequirements, listResponses, listRisks, listValidations } from "../api";
+import { getMetrics, listActions, listCycleRequirements, listEnvironments, listEvidences, listResponses, listRisks, listValidations } from "../api";
+import { listPhotos } from "../api-estrutura";
+import { carregarFotos, escolherFotosNC, escolherFotosSetor } from "../lib/fotosRelatorio";
 import { historicoDeCiclos } from "../api-gestao";
 import { EstadoVazio, ModuleShell } from "../components/ModuleShell";
 import {
@@ -32,7 +34,7 @@ export default function Relatorios() {
   const [doc, setDoc] = useState<Documento | null>(null);
   const info = TIPOS_RELATORIO.find((t) => t.id === tipo)!;
 
-  const montar = async (): Promise<Documento | null> => {
+  const montar = async (comFotos = false): Promise<Documento | null> => {
     if (!cycle || !cycleId) return null;
     if (info.precisaSetor && !setorId) { toast.error("Escolha o setor do relatório"); return null; }
     const [metrics, risks, actions, reqs, validacoes] = await Promise.all([
@@ -54,12 +56,30 @@ export default function Relatorios() {
         return [k.id, q?.domain_code ?? ""];
       }));
     }
-    if (tipo === "setorial" && setorId) {
-      const respostas = await listResponses(cycleId, setorId);
-      fonte.itensSetor = respostas.map((r) => {
+    if ((tipo === "setorial" && setorId) || tipo === "tecnico") {
+      const [respostas, ambientes] = await Promise.all([
+        listResponses(cycleId, tipo === "setorial" ? setorId : null), listEnvironments(cycleId)]);
+      const nomeSala = new Map(ambientes.map((a) => [a.id, a.name]));
+      const nomeSetor = new Map((setores.data ?? []).map((s) => [s.id, s.name]));
+      const itens = respostas.map((r) => {
         const q = reqPorId.get(r.cycle_requirement_id);
-        return { code: q?.code ?? "?", question: q?.question ?? "", domain_name: q?.domain_name ?? "", status: r.status, finding: r.finding, priority: r.priority };
-      }).sort((a, b) => a.code.localeCompare(b.code));
+        return { id: r.id, code: q?.code ?? "?", question: q?.question ?? "", domain_name: q?.domain_name ?? "", status: r.status,
+          finding: r.finding, priority: r.priority, reference: q?.reference ?? null,
+          sala: r.cycle_environment_id ? nomeSala.get(r.cycle_environment_id) ?? "Sala" : null,
+          setor: tipo === "tecnico" ? nomeSetor.get(r.cycle_sector_id) ?? "" : null };
+      }).sort((a, b) => (a.setor ?? "").localeCompare(b.setor ?? "", "pt-BR") || (a.sala ?? "").localeCompare(b.sala ?? "", "pt-BR")
+        || a.code.localeCompare(b.code, "pt-BR", { numeric: true }));
+      if (tipo === "setorial") {
+        fonte.itensSetor = itens;
+        if (comFotos) {
+          const [fotos, evid] = await Promise.all([listPhotos(cycleId, { sectorId: setorId }), listEvidences(cycleId, setorId)]);
+          const salas = ambientes.filter((a) => a.cycle_sector_id === setorId);
+          fonte.fotosSetor = await carregarFotos(escolherFotosSetor(fotos, salas));
+          fonte.fotosNC = await carregarFotos(escolherFotosNC(evid, itens));
+        }
+      } else {
+        fonte.itensCiclo = itens.filter((i) => i.status === "NC" || i.status === "PC" || i.status === "NO");
+      }
     }
     if (tipo === "comparacao") fonte.historico = await historicoDeCiclos(cycleId, metrics);
     return montarRelatorio(tipo, fonte);
@@ -68,13 +88,16 @@ export default function Relatorios() {
   const executar = async (modo: "pdf" | "xlsx" | "previa") => {
     setGerando(modo);
     try {
-      const d = await montar();
+      const d = await montar(modo === "pdf");
       if (!d) return;
       setDoc(d);
       if (modo === "pdf") {
         const { gerarPdfDocumento } = await import("../lib/relatoriosPdf");
-        (await gerarPdfDocumento(d)).save(`${d.arquivo}.pdf`);
-        toast.success("PDF baixado");
+        const pdf = await gerarPdfDocumento(d);
+        const mb = pdf.output("blob").size / 1048576;
+        pdf.save(`${d.arquivo}.pdf`);
+        const nFotos = d.secoes.reduce((n, s) => n + (s.fotos?.length ?? 0), 0);
+        toast.success("PDF baixado", { description: `${mb.toFixed(1).replace(".", ",")} MB${nFotos ? ` · ${nFotos} foto(s)` : ""}` });
       } else if (modo === "xlsx") {
         baixar(criarXlsx(documentoParaAbas(d)), `${d.arquivo}.xlsx`);
         toast.success("Planilha baixada");
@@ -147,6 +170,16 @@ export default function Relatorios() {
                     <section key={s.titulo} className="space-y-1.5">
                       <h3 className="text-sm font-semibold">{s.titulo}</h3>
                       {s.paragrafos?.map((p, i) => <p key={i} className="text-sm text-muted-foreground">{p}</p>)}
+                      {s.fotos && (
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {s.fotos.slice(0, 8).map((f, i) => (
+                            <figure key={i} className="overflow-hidden rounded-lg border">
+                              <img src={f.dataUrl} alt={f.legenda} className="aspect-[4/3] w-full object-cover" />
+                              <figcaption className="truncate px-1.5 py-1 text-[10px] text-muted-foreground">{f.legenda}</figcaption>
+                            </figure>
+                          ))}
+                        </div>
+                      )}
                       {s.tabela && (
                         <div className="overflow-x-auto rounded-lg border">
                           <table className="w-full text-xs">

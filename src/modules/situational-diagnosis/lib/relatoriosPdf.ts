@@ -45,7 +45,8 @@ export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
   const garantir = (h: number) => { if (y + h > FIM) novaPagina(); };
 
   for (const s of doc.secoes) {
-    garantir(22);
+    // seção de fotos: o título não fica sozinho no fim da página
+    garantir(s.fotos?.length ? 22 + (LARG - 10) / 3 * 0.68 + 12 : 22);
     y += 2;
     text(TEAL);
     pdf.setFont("helvetica", "bold");
@@ -65,6 +66,38 @@ export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
       garantir(linhas.length * 4 + 1);
       pdf.text(linhas, M, y);
       y += linhas.length * 4 + 1;
+    }
+
+    if (s.fotos?.length) {
+      // grade de 3 fotos por linha, com legenda (setor/sala, item, data)
+      const col = 3;
+      const gap = 5;
+      const w = (LARG - gap * (col - 1)) / col;
+      const hImg = w * 0.68;
+      const hLeg = 8;
+      for (let i = 0; i < s.fotos.length; i += col) {
+        garantir(hImg + hLeg + 2);
+        s.fotos.slice(i, i + col).forEach((f, j) => {
+          const x = M + j * (w + gap);
+          draw(LINHA);
+          pdf.setLineWidth(0.2);
+          pdf.rect(x, y, w, hImg);
+          try {
+            const p = pdf.getImageProperties(f.dataUrl);
+            const e = Math.min(w / p.width, hImg / p.height);
+            pdf.addImage(f.dataUrl, "JPEG", x + (w - p.width * e) / 2, y + (hImg - p.height * e) / 2, p.width * e, p.height * e, undefined, "FAST");
+          } catch {
+            text(CINZA);
+            pdf.setFontSize(7);
+            pdf.text("Foto indisponível", x + 2, y + 5);
+          }
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(7);
+          text(TEXTO);
+          pdf.text((pdf.splitTextToSize(f.legenda, w) as string[]).slice(0, 2), x, y + hImg + 3.2);
+        });
+        y += hImg + hLeg + 2;
+      }
     }
 
     const t = s.tabela;

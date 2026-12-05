@@ -10,6 +10,7 @@ import { AbrirColeta } from "../components/coleta/AbrirColeta";
 import { SectorStatusBadge } from "../components/Badges";
 import { BASE_ROUTE, CYCLE_STATUS_LABEL } from "../constants";
 import { filaColeta } from "../offline/sync";
+import { AvisoSemInternet } from "../components/coleta/AvisoSemInternet";
 import type { QueuedMutation } from "../offline/queue";
 import { useAccess, useCurrentCycle, useCycleSectors, useDiagContext, useMetrics, useSyncStatus } from "../hooks/useDiagnosis";
 import { setoresColetaveis } from "../lib/coleta";
@@ -84,6 +85,7 @@ export default function Coleta() {
   const meus = useMemo(() => setoresColetaveis(access, cycleId ?? "", setores.data ?? []), [access, cycleId, setores.data]);
   const progresso = useMemo(() => new Map((metricas.data?.sectors ?? []).map((s) => [s.id, s])), [metricas.data]);
   const aberto = !!cycle && ABERTO.includes(cycle.status);
+  const sync = useSyncStatus();
 
   return (
     <ModuleShell titulo="Coleta em campo" descricao="Escolha o setor. As respostas ficam salvas no aparelho mesmo sem internet." largura="max-w-3xl"
@@ -93,6 +95,7 @@ export default function Coleta() {
         </Button>
       ) : undefined}>
       <div className="space-y-3">
+        <AvisoSemInternet online={sync.online} />
         <FilaPendente />
         {isLoading || setores.isLoading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
