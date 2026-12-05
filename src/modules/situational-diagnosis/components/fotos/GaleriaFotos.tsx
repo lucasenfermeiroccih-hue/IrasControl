@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { signedUrl } from "../../api";
 import { listPhotos, updatePhoto, uploadPhoto } from "../../api-estrutura";
 import type { CycleEnvironment, DiagnosisPhoto } from "../../types";
+import { useSyncStatus } from "../../hooks/useDiagnosis";
 
 const msg = (e: unknown) => (e as Error)?.message ?? String(e);
 const dataBR = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR") : "");
@@ -42,6 +43,7 @@ export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, s
   sala?: string | null;
 }) {
   const qc = useQueryClient();
+  const { online } = useSyncStatus();
   const camera = useRef<HTMLInputElement>(null);
   const galeria = useRef<HTMLInputElement>(null);
   const [legenda, setLegenda] = useState("");
@@ -140,14 +142,15 @@ export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, s
           <div className="flex flex-wrap gap-2">
             <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => enviar(e.target.files)} />
             <input ref={galeria} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => enviar(e.target.files)} />
-            <Button type="button" size="sm" className="gap-1.5" disabled={enviando > 0} onClick={() => camera.current?.click()}>
+            <Button type="button" size="sm" className="gap-1.5" disabled={enviando > 0 || !online} onClick={() => camera.current?.click()}>
               {enviando > 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}Tirar foto
             </Button>
-            <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={enviando > 0} onClick={() => galeria.current?.click()}>
+            <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={enviando > 0 || !online} onClick={() => galeria.current?.click()}>
               <ImagePlus className="h-4 w-4" />Escolher da galeria
             </Button>
             {enviando > 0 && <span className="self-center text-xs text-muted-foreground">Enviando {enviando}…</span>}
           </div>
+          {!online && <p className="text-xs font-medium text-amber-700">Sem internet: as fotos só sobem com sinal. Continue respondendo e envie as fotos onde houver internet, antes de enviar o setor.</p>}
           <p className="text-[11px] text-muted-foreground">Não fotografe pacientes, acompanhantes, pulseiras nem telas com dados de paciente.</p>
         </div>
       )}

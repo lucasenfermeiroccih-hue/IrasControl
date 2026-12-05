@@ -90,7 +90,7 @@ for (const [i, s] of cycleSectors.entries()) {
     responses.push(r);
     if (status && status !== "NA" && rnd() < 0.55) {
       evidences.push({ id: uid(), hospital_id: H, cycle_id: C, cycle_sector_id: s.id, response_id: r.id, kind: rnd() < 0.7 ? "photo" : "note",
-        storage_path: null, file_name: "foto-ambiente.jpg", mime_type: "image/jpeg", size_bytes: 180000, sha256: "a".repeat(64), url: null,
+        storage_path: `${H}/${C}/${s.id}/${r.id}/${uid()}-foto.jpg`, file_name: "foto-ambiente.jpg", mime_type: "image/jpeg", size_bytes: 180000, sha256: "a".repeat(64), url: null,
         description: "Registro do ambiente (sem pessoas)", contains_personal_data: false, privacy_status: rnd() < 0.04 ? "pending_review" : "ok",
         uploaded_by: pessoas[1].user_id, created_at: dia(-3), deleted_at: null });
     }
@@ -302,9 +302,16 @@ async function responder(route) {
   if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
   if (url.pathname.startsWith("/auth/v1/user")) return corpo(usuario);
   if (url.pathname.startsWith("/auth/v1/")) return corpo({});
-  if (url.pathname.startsWith("/storage/v1/object/sign/") && req.method() === "GET") {
-    return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" },
-      body: readFileSync(path.join(RAIZ, "public", "logo-hgni.png")) });
+  if (url.pathname.startsWith("/storage/v1/object/") && req.method() === "GET") {
+    // "foto" grande, como a de um celular, para medir a compressão do PDF
+    // cada caminho recebe uma captura diferente (fotos distintas, como no campo)
+    const opcoes = ["01-novo-ciclo.png", "02-visao-do-setor.png", "04-revisao-tecnica.png", "05-riscos.png", "06-painel-executivo.png",
+      "07-ciclo-setores.png", "11-aba-salas.png", "05b-planos-de-acao.png", "07b-cadastrar-setores.png", "13-salas-dialogo-lista.png"];
+    const h = [...url.pathname].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const grande = path.join(SAIDA, opcoes[h % opcoes.length]);
+    let corpoImg;
+    try { corpoImg = readFileSync(grande); } catch { corpoImg = readFileSync(path.join(RAIZ, "public", "logo-hgni.png")); }
+    return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: corpoImg });
   }
   if (url.pathname.startsWith("/storage/v1/")) return corpo({ signedURL: "/object/sign/diagnosis-evidence/foto.png?token=simulado", signedUrl: "/object/sign/diagnosis-evidence/foto.png?token=simulado" });
   const m = url.pathname.match(/^\/rest\/v1\/(rpc\/)?([a-z0-9_]+)/);
@@ -356,6 +363,24 @@ const telas = [
   { nome: "13-salas-dialogo-lista", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "desktop",
     acao: (pg) => pg.getByRole("button", { name: "Cadastrar sala" }).click() },
   { nome: "11-aba-salas", url: `/diagnostico-situacional/ciclos/${C}`, tam: "desktop", acao: (pg) => pg.getByRole("tab", { name: "Salas" }).click() },
+  { nome: "14-pdf-setorial", url: "/diagnostico-situacional/relatorios", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.getByRole("button", { name: /^Setorial/ }).click();
+      await pg.getByRole("combobox").last().click();
+      await pg.getByRole("option", { name: "UTI 1" }).click();
+      const [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 120000 }), pg.getByRole("button", { name: "PDF", exact: true }).click()]);
+      await dl.saveAs(path.join(SAIDA, "relatorio-setorial-teste.pdf"));
+      await pg.getByRole("button", { name: "Pré-visualizar" }).click();
+      await pg.waitForTimeout(2500);
+      await pg.getByText("Não conformidades por norma").first().scrollIntoViewIfNeeded();
+    } },
+  { nome: "15-tecnico-por-norma", url: "/diagnostico-situacional/relatorios", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.getByRole("button", { name: /^Técnico completo/ }).click();
+      await pg.getByRole("button", { name: "Pré-visualizar" }).click();
+      await pg.waitForTimeout(3000);
+      await pg.getByText("Não conformidades por norma").first().scrollIntoViewIfNeeded();
+    } },
   { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
 
