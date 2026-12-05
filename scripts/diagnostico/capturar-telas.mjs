@@ -381,6 +381,19 @@ const telas = [
       await pg.waitForTimeout(3000);
       await pg.getByText("Não conformidades por norma").first().scrollIntoViewIfNeeded();
     } },
+  { nome: "16-entrega-direcao", url: "/diagnostico-situacional/relatorios", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.getByRole("button", { name: /^Entrega à direção/ }).click();
+      await pg.getByLabel("Destinatário").fill("Diretoria Geral");
+      await pg.getByLabel("Responsável pela entrega").fill("Coordenação de teste");
+      await pg.getByRole("button", { name: "Preencher com o texto padrão" }).click();
+      await pg.waitForTimeout(1500);
+      const [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 120000 }), pg.getByRole("button", { name: "PDF", exact: true }).click()]);
+      await dl.saveAs(path.join(SAIDA, "relatorio-entrega-teste.pdf"));
+      await pg.getByRole("button", { name: "Pré-visualizar" }).click();
+      await pg.waitForTimeout(2500);
+      await pg.getByText("Capa", { exact: true }).first().scrollIntoViewIfNeeded();
+    } },
   { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
 
