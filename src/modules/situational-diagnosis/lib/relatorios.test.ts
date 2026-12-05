@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ActionPlan, Metrics, Risk } from "../types";
 import {
-  acaoVencida, decisoesNecessarias, documentoParaAbas, dominiosDoRecorte, montarRelatorio, p1, plano306090, potencialidades,
-  TIPOS_RELATORIO, type FonteRelatorio,
+  acaoVencida, contextoPadrao, decisoesNecessarias, documentoParaAbas, dominiosDoRecorte, montarRelatorio, normasDoCiclo, p1,
+  plano306090, potencialidades, principaisAchados, TIPOS_RELATORIO, type FonteRelatorio,
 } from "./relatorios";
+import { textoPdf } from "./relatoriosPdf";
 
 const bloco = { total: 0, answered: 0, c: 0, pc: 0, nc: 0, na: 0, no: 0, pts: 0, max_pts: 0, with_ev: 0, p0: 0, p1: 0 };
 const metrics: Metrics = {
@@ -73,7 +74,7 @@ describe("relatórios: números conferem com a base", () => {
 
   it("executivo: conformidade = Σpts/Σmax_pts e cobertura = respondidos/itens", () => {
     const d = montarRelatorio("executivo", fonte);
-    const tab = secao(d, "Conformidade geral").tabela!;
+    const tab = secao(d, "Conformidade por domínio").tabela!;
     const total = tab.linhas[tab.linhas.length - 1];
     expect(total[0]).toBe("Total do ciclo");
     expect(total[3]).toBe(p1(14 / 16));   // cobertura
@@ -83,10 +84,9 @@ describe("relatórios: números conferem com a base", () => {
 
   it("executivo: P0/P1 vêm dos riscos abertos e dos itens", () => {
     const d = montarRelatorio("executivo", fonte);
-    const p = secao(d, "P0 e P1");
+    const p = secao(d, "Riscos prioritários");
     expect(p.paragrafos![0]).toBe("Riscos abertos: 1 P0 e 1 P1. Itens com P0 na coleta: 1; com P1: 1.");
-    expect(p.tabela!.linhas.map((l) => l[0])).toEqual(["P0", "P1"]);
-    expect(secao(d, "Cinco riscos principais").tabela!.linhas).toHaveLength(2); // fechado fica fora
+    expect(p.tabela!.linhas.map((l) => l[0])).toEqual(["P0", "P1"]); // o P3 fechado fica fora
   });
 
   it("potencialidades ordenadas por conformidade", () => {
@@ -146,5 +146,68 @@ describe("relatórios: números conferem com a base", () => {
     expect(abas[0].nome).toBe("Resumo");
     expect(abas.length).toBe(1 + d.secoes.filter((s) => s.tabela).length);
     expect(abas[1].linhas[0][0]).toBe("Domínio");
+  });
+});
+
+describe("relatório de entrega à direção", () => {
+  const refs = [
+    { code: "HGNI-001", reference: "RDC 63/2011" }, { code: "HGNI-001", reference: "RDC 63/2011" },
+    { code: "HGNI-002", reference: "rdc 63/2011" }, { code: "HGNI-003", reference: "NR 32" }, { code: "HGNI-004", reference: null },
+  ];
+  const itensCiclo = [
+    { code: "HGNI-001", question: "q", domain_name: "D", status: "NC", finding: null, priority: "P0" as const, reference: "RDC 63/2011", setor: "UTI 1" },
+    { code: "HGNI-003", question: "q", domain_name: "D", status: "PC", finding: null, priority: "P2" as const, reference: "NR 32", setor: "UTI 1" },
+    { code: "HGNI-002", question: "q", domain_name: "D", status: "NC", finding: null, priority: "P1" as const, reference: "RDC 63/2011", setor: "Higiene e Limpeza" },
+  ];
+  const f: FonteRelatorio = { ...fonte, referencias: refs, itensCiclo, salas: 4, equipe: ["Ana", "Bruno"],
+    entrega: { destinatario: "Diretoria Geral", responsavel: "Lucas", cargo: "Coordenação da CCIH", contexto: "" } };
+
+  it("normas do ciclo contam códigos distintos e ignoram vazio", () => {
+    expect(normasDoCiclo(refs)).toEqual([{ norma: "RDC 63/2011", requisitos: 2 }, { norma: "NR 32", requisitos: 1 }]);
+  });
+
+  it("capa com dados da entrega e seis indicadores", () => {
+    const d = montarRelatorio("executivo", f);
+    expect(d.titulo).toBe("Diagnóstico Situacional — Relatório de entrega à direção");
+    expect(d.capa!.linhas).toContainEqual(["Destinatário", "Diretoria Geral"]);
+    expect(d.capa!.linhas).toContainEqual(["Responsável", "Lucas · Coordenação da CCIH"]);
+    expect(d.capa!.linhas).toContainEqual(["Setores", "2 · 4 sala(s)"]);
+    expect(d.capa!.indicadores.map((i) => i.rotulo)).toEqual(["Cobertura da coleta", "Conformidade", "Não conformidades", "Riscos abertos", "Setores", "Maturidade"]);
+    expect(d.capa!.indicadores.find((i) => i.rotulo === "Riscos abertos")).toMatchObject({ valor: "1 P0 · 1 P1", alerta: true });
+    expect(d.capa!.aviso).toContain("Não contém dados de pacientes");
+    expect(montarRelatorio("tecnico", f).capa).toBeUndefined();
+  });
+
+  it("contexto padrão usa só dados do ciclo; texto editado substitui", () => {
+    const t = contextoPadrao(f);
+    expect(t).toContain("ciclo DS-1 (Piloto), no período de 01/12/2026 a 31/12/2026, conduzido por Lucas, Coordenação da CCIH");
+    expect(t).toContain("2 setor(es) e 4 sala(s) cadastrada(s), 4 requisito(s)");
+    expect(t).toContain("RDC 63/2011 (2); NR 32 (1)");
+    const padrao = secao(montarRelatorio("executivo", f), "Contexto");
+    expect(padrao.paragrafos).toHaveLength(5);
+    const editado = secao(montarRelatorio("executivo", { ...f, entrega: { ...f.entrega!, contexto: "Primeiro.\n\nSegundo\ncontinua." } }), "Contexto");
+    expect(editado.paragrafos).toEqual(["Primeiro.", "Segundo continua."]);
+  });
+
+  it("achados, NC por norma sem coluna de setor, equipe e assinaturas", () => {
+    const a = principaisAchados(f);
+    expect(a).toContain("Norma com mais não conformidades: RDC 63/2011 (2 NC e 0 PC).");
+    expect(a.some((x) => x.startsWith("Setor com menor conformidade: Higiene e Limpeza"))).toBe(true);
+    const d = montarRelatorio("executivo", f);
+    expect(secao(d, "Não conformidades por norma").tabela!.colunas).toEqual(["Norma / referência", "NC", "PC", "Total"]);
+    expect(secao(d, "Método").paragrafos!.some((p) => p === "Equipe avaliadora: Ana, Bruno.")).toBe(true);
+    expect(secao(d, "Ciência").assinaturas).toEqual([{ nome: "Lucas", cargo: "Coordenação da CCIH" }, { nome: "", cargo: "Diretoria Geral" }]);
+    expect(secao(d, "Plano de ação prioritário").tabela!.linhas.map((l) => l[1])).toEqual(["Vencida", "Em 45 dias"]);
+  });
+
+  it("planilha leva a capa, os indicadores e as assinaturas na aba Resumo", () => {
+    const linhas = documentoParaAbas(montarRelatorio("executivo", f))[0].linhas.map((l) => String(l[0] ?? ""));
+    expect(linhas).toContain("Destinatário: Diretoria Geral");
+    expect(linhas.some((l) => l.startsWith("Riscos abertos: 1 P0 · 1 P1"))).toBe(true);
+    expect(linhas.some((l) => l.startsWith("Coordenação da CCIH: Lucas"))).toBe(true);
+  });
+
+  it("PDF troca símbolos que a fonte padrão não tem", () => {
+    expect(textoPdf("NPR ≥ 80; Σ pesos")).toBe("NPR >= 80; soma  pesos");
   });
 });

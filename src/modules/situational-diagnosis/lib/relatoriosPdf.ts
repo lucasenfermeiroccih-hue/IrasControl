@@ -4,7 +4,7 @@
  * com parágrafos e tabelas com quebra de linha e de página.
  */
 import type { jsPDF as JsPDF } from "jspdf";
-import type { Documento } from "./relatorios";
+import type { Documento, Indicador } from "./relatorios";
 
 type Cor = [number, number, number];
 const TEAL: Cor = [15, 118, 110];
@@ -20,8 +20,10 @@ const M = 12;
 const LARG = L - 2 * M;
 const FIM = A - 14;
 
+/** A fonte padrão do PDF (WinAnsi) não tem ≥, ≤ nem Σ: troca por equivalentes legíveis. */
+export const textoPdf = (t: string) => t.replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/Σ/g, "soma ");
 const celulaTexto = (v: unknown) =>
-  v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("pt-BR") : String(v);
+  v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("pt-BR") : textoPdf(String(v));
 
 export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
   const { jsPDF } = await import("jspdf");
@@ -30,19 +32,97 @@ export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
   const text = (c: Cor) => pdf.setTextColor(...c);
   const draw = (c: Cor) => pdf.setDrawColor(...c);
 
-  fill(TEAL);
-  pdf.rect(0, 0, L, 24, "F");
-  text([255, 255, 255]);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(14);
-  pdf.text(pdf.splitTextToSize(doc.titulo, LARG)[0], M, 11);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(9);
-  pdf.text(pdf.splitTextToSize(doc.subtitulo, LARG)[0], M, 18);
   let y = 32;
-
   const novaPagina = () => { pdf.addPage(); y = 16; };
   const garantir = (h: number) => { if (y + h > FIM) novaPagina(); };
+
+  /** Cartões de indicadores (até 6 por linha); devolve a altura usada. */
+  const cartoes = (inds: Indicador[], y0: number) => {
+    const porLinha = Math.min(6, inds.length);
+    const gap = 4;
+    const w = (LARG - gap * (porLinha - 1)) / porLinha;
+    const h = 25;
+    inds.forEach((ind, i) => {
+      const x = M + (i % porLinha) * (w + gap);
+      const yy = y0 + Math.floor(i / porLinha) * (h + gap);
+      fill(TEAL_CLARO);
+      draw(ind.alerta ? P0 : LINHA);
+      pdf.setLineWidth(ind.alerta ? 0.5 : 0.2);
+      pdf.rect(x, yy, w, h, "FD");
+      text(ind.alerta ? P0 : TEAL);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(15);
+      pdf.text((pdf.splitTextToSize(ind.valor, w - 4) as string[])[0], x + 2.5, yy + 9);
+      text(TEXTO);
+      pdf.setFontSize(8);
+      pdf.text((pdf.splitTextToSize(ind.rotulo, w - 4) as string[])[0], x + 2.5, yy + 15);
+      if (ind.detalhe) {
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(6.8);
+        text(CINZA);
+        pdf.text((pdf.splitTextToSize(ind.detalhe, w - 4) as string[]).slice(0, 2), x + 2.5, yy + 19.5);
+      }
+    });
+    return Math.ceil(inds.length / porLinha) * (h + gap);
+  };
+
+  if (doc.capa) {
+    // capa: faixa, título, dados da entrega, seis indicadores e aviso
+    const c = doc.capa;
+    fill(TEAL);
+    pdf.rect(0, 0, L, 62, "F");
+    text([204, 251, 241]);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(10);
+    pdf.text("DIAGNÓSTICO SITUACIONAL", M + 4, 22);
+    text([255, 255, 255]);
+    pdf.setFontSize(26);
+    pdf.text(c.titulo, M + 4, 36);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(12);
+    pdf.text((pdf.splitTextToSize(c.subtitulo, LARG - 8) as string[])[0], M + 4, 47);
+    let yy = 76;
+    const colW = (LARG - 8) / 2;
+    c.linhas.forEach(([k, v], i) => {
+      const x = M + 4 + (i % 2) * colW;
+      const yl = yy + Math.floor(i / 2) * 11;
+      text(CINZA);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      pdf.text(k.toUpperCase(), x, yl);
+      text(TEXTO);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(10.5);
+      pdf.text((pdf.splitTextToSize(v, colW - 6) as string[])[0], x, yl + 4.6);
+    });
+    yy += Math.ceil(c.linhas.length / 2) * 11 + 6;
+    if (c.indicadores.length) yy += cartoes(c.indicadores, yy);
+    text(CINZA);
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(8);
+    pdf.text(c.aviso, M + 4, Math.min(FIM - 4, yy + 8));
+    novaPagina();
+    // cabeçalho discreto nas páginas seguintes
+    text(TEAL);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(12);
+    pdf.text(doc.titulo, M, y);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8.5);
+    text(CINZA);
+    pdf.text(doc.subtitulo, M, y + 5);
+    y += 13;
+  } else {
+    fill(TEAL);
+    pdf.rect(0, 0, L, 24, "F");
+    text([255, 255, 255]);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.text(pdf.splitTextToSize(doc.titulo, LARG)[0], M, 11);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(9);
+    pdf.text(pdf.splitTextToSize(doc.subtitulo, LARG)[0], M, 18);
+  }
 
   for (const s of doc.secoes) {
     // seção de fotos: o título não fica sozinho no fim da página
@@ -58,11 +138,17 @@ export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
     pdf.line(M, y, M + 26, y);
     y += 4.5;
 
+    if (s.indicadores?.length) {
+      const h = Math.ceil(s.indicadores.length / Math.min(6, s.indicadores.length)) * 29;
+      garantir(h);
+      y += cartoes(s.indicadores, y - 2) + 2;
+    }
+
     for (const p of s.paragrafos ?? []) {
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
       text(p.startsWith("P0") || p.includes(" P0 aberto") ? P0 : TEXTO);
-      const linhas = pdf.splitTextToSize(p, LARG) as string[];
+      const linhas = pdf.splitTextToSize(textoPdf(p), LARG) as string[];
       garantir(linhas.length * 4 + 1);
       pdf.text(linhas, M, y);
       y += linhas.length * 4 + 1;
@@ -100,6 +186,28 @@ export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
       }
     }
 
+    if (s.assinaturas?.length) {
+      // linhas para assinatura à mão (duas por linha)
+      garantir(34);
+      const w = (LARG - 30) / 2;
+      s.assinaturas.forEach((a, i) => {
+        const x = M + (i % 2) * (w + 30);
+        const ya = y + 18 + Math.floor(i / 2) * 30;
+        draw(TEXTO);
+        pdf.setLineWidth(0.3);
+        pdf.line(x, ya, x + w, ya);
+        text(TEXTO);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(9.5);
+        pdf.text(a.nome || " ", x, ya + 5);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(8.5);
+        text(CINZA);
+        pdf.text(`${a.cargo}    Data: ____/____/______`, x, ya + 10);
+      });
+      y += 18 + Math.ceil(s.assinaturas.length / 2) * 30;
+    }
+
     const t = s.tabela;
     if (!t) { y += 2; continue; }
     if (t.linhas.length === 0) {
@@ -113,9 +221,12 @@ export async function gerarPdfDocumento(doc: Documento): Promise<JsPDF> {
     const n = t.colunas.length;
     const fonte = n > 10 ? 6.8 : n > 7 ? 7.4 : 8;
     // largura proporcional ao conteúdo (com mínimo e máximo)
+    // e nunca menor que a maior palavra da coluna (datas e cabeçalhos não quebram no meio)
     const pesos = t.colunas.map((c, i) => {
-      const maior = Math.max(c.length, ...t.linhas.slice(0, 200).map((l) => celulaTexto(l[i]).length));
-      return Math.min(60, Math.max(6, maior));
+      const textos = [c, ...t.linhas.slice(0, 200).map((l) => celulaTexto(l[i]))];
+      const maior = Math.max(...textos.map((x) => x.length));
+      const palavra = Math.max(...textos.flatMap((x) => x.split(/\s+/)).map((w) => w.length));
+      return Math.min(60, Math.max(8, maior + 1, Math.min(16, palavra + 3)));
     });
     const soma = pesos.reduce((a, b) => a + b, 0);
     const larg = pesos.map((p) => (p / soma) * LARG);
