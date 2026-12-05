@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Camera, ChevronLeft, DoorOpen, ChevronRight, Filter, List, Loader2, Send, SquareStack } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ChevronLeft, ClipboardList, Plus, ChevronRight, Filter, List, Loader2, Send, SquareStack } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { PriorityBadge, SectorStatusBadge, StatusBadge } from "../components/Bad
 import { EditorItem, EstadoItem } from "../components/coleta/EditorItem";
 import { GaleriaFotos } from "../components/fotos/GaleriaFotos";
 import { SalasDoSetor } from "../components/ciclos/AjustesSetor";
+import { IconeSala } from "../components/ciclos/TipoSala";
 import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RESPONSE_STATUSES } from "../constants";
 import {
   getCycle, listCycleRequirements, listEnvironments, listEvidences, listResponses, submitSector,
@@ -28,7 +29,7 @@ import type { QueuedMutation } from "../offline/queue";
 import type { Evidence } from "../types";
 import { useAccess, useDiagContext, useInstallation, useSyncStatus } from "../hooks/useDiagnosis";
 import {
-  FILTROS_VAZIOS, chaveUltimoItem, filtrarItens, mesclarFila, payloadDe, prioridadeDe, rascunhoDe, setoresColetaveis, validarEnvio,
+  FILTROS_VAZIOS, chaveUltimoItem, escopoDe, filtrarItens, progressoPorEscopo, proximoEscopo, mesclarFila, payloadDe, prioridadeDe, rascunhoDe, setoresColetaveis, validarEnvio,
   type EstadoLocal, type FiltrosColeta, type Rascunho,
 } from "../lib/coleta";
 
@@ -81,6 +82,7 @@ export default function ColetaSetor() {
 
   const mescladas = useMemo(() => mesclarFila(resps.data ?? [], filaCarregada ? fila : []), [resps.data, fila, filaCarregada]);
   const nomeAmbiente = useMemo(() => new Map((ambientes.data ?? []).map((a) => [a.id, `${a.name} (${ENVIRONMENT_TYPES[a.environment_type] ?? a.environment_type})`])), [ambientes.data]);
+  const salas = useMemo(() => (ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId), [ambientes.data, sectorId]);
   const evidPorItem = useMemo(() => {
     const m = new Map<string, Evidence[]>();
     for (const e of evid.data ?? []) m.set(e.response_id, [...(m.get(e.response_id) ?? []), e]);
@@ -102,7 +104,8 @@ export default function ColetaSetor() {
         || (nomeAmbiente.get(a.resp.cycle_environment_id ?? "") ?? "").localeCompare(nomeAmbiente.get(b.resp.cycle_environment_id ?? "") ?? ""));
   }, [resps.data, reqs.data, mescladas, edits, nomeAmbiente]);
 
-  const [filtros, setFiltros] = useState<FiltrosColeta>(FILTROS_VAZIOS);
+  // ambiente do filtro = parte do roteiro aberta: "setor" (geral do setor) ou o id da sala
+  const [filtros, setFiltros] = useState<FiltrosColeta>({ ...FILTROS_VAZIOS, ambiente: "setor" });
   const [verFiltros, setVerFiltros] = useState(false);
   const [verFotos, setVerFotos] = useState(false);
   const [modo, setModo] = useState<"um" | "lista">("um");
@@ -116,6 +119,7 @@ export default function ColetaSetor() {
     try { salvo = localStorage.getItem(chaveUltimoItem(userId, sectorId)); } catch { /* sem armazenamento */ }
     const alvo = itens.find((i) => i.resp.id === salvo) ?? itens.find((i) => !i.rascunho.status) ?? itens[0];
     setAtualId(alvo.resp.id);
+    setFiltros((f) => ({ ...f, ambiente: escopoDe(alvo) }));
   }, [itens, atualId, userId, sectorId]);
   useEffect(() => {
     if (!atualId || !userId) return;
@@ -213,6 +217,27 @@ export default function ColetaSetor() {
   };
 
   const respondidos = itens.filter((i) => i.rascunho.status).length;
+  const escopo = filtros.ambiente || "setor";
+  const progresso = useMemo(() => progressoPorEscopo(itens), [itens]);
+  const ordem = useMemo(() => ["setor", ...salas.map((s) => s.id)], [salas]);
+  const nomeEscopo = (k: string) => (k === "setor" ? "Geral do setor" : salas.find((s) => s.id === k)?.name ?? "Sala");
+  const pEscopo = progresso.get(escopo) ?? { feitos: 0, total: 0 };
+  const proxEscopo = proximoEscopo(ordem, progresso, escopo);
+  const filtrando = !!(filtros.dominio || filtros.status || filtros.criticidade);
+  const podeSalas = !!ciclo.data && pode("diagnosis.cycles.manage") && ["draft", "planned", "in_progress"].includes(ciclo.data.status);
+  const faixaSalas = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = faixaSalas.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    el?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [escopo]);
+  const trocarEscopo = (k: string) => {
+    descarregar();
+    setFiltros((f) => ({ ...f, ambiente: k }));
+    const daParte = itens.filter((i) => escopoDe(i) === k);
+    const alvo = daParte.find((i) => !i.rascunho.status) ?? daParte[0];
+    if (alvo) setAtualId(alvo.resp.id);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const carregando = setor.isLoading || reqs.isLoading || resps.isLoading;
   const dominios = useMemo(() => {
     const m = new Map<string, string>();
@@ -249,21 +274,47 @@ export default function ColetaSetor() {
                   <Link to={`${BASE_ROUTE}/coleta`}><ArrowLeft className="mr-1 h-4 w-4" />Setores</Link>
                 </Button>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {ciclo.data && pode("diagnosis.cycles.manage") && ["draft", "planned", "in_progress"].includes(ciclo.data.status) && (
-                    <SalasDoSetor setor={setor.data} templateId={ciclo.data.template_id} podeAjustar
-                      salas={(ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId)}
-                      gatilho={<Button variant="outline" size="sm" className="h-9 gap-1" aria-label="Cadastrar salas"><DoorOpen className="h-4 w-4" />Salas</Button>} />
-                  )}
                   <Button variant={verFotos ? "secondary" : "outline"} size="sm" className="h-9 gap-1" onClick={() => setVerFotos((v) => !v)} aria-label="Fotos do setor">
                     <Camera className="h-4 w-4" />Fotos
                   </Button>
                   <SectorStatusBadge status={setor.data.status} />
                 </div>
               </div>
+              {(salas.length > 0 || podeSalas) && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Roteiro do levantamento: geral do setor e cada sala</p>
+                  <div ref={faixaSalas} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Partes do levantamento">
+                    {ordem.map((k) => {
+                      const p = progresso.get(k) ?? { feitos: 0, total: 0 };
+                      const ativo = k === escopo;
+                      const completo = p.total > 0 && p.feitos === p.total;
+                      const sala = salas.find((x) => x.id === k);
+                      return (
+                        <button key={k} type="button" role="tab" aria-selected={ativo} onClick={() => trocarEscopo(k)}
+                          className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
+                            ativo ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted/60",
+                            !ativo && completo && "border-emerald-600/50")}>
+                          {k === "setor" ? <ClipboardList className="h-4 w-4 shrink-0" /> : <IconeSala tipo={sala?.environment_type ?? "outro"} />}
+                          <span className="max-w-[10rem] truncate">{nomeEscopo(k)}</span>
+                          <span className={cn("font-mono text-[11px]", ativo ? "opacity-90" : "text-muted-foreground")}>{p.feitos}/{p.total}</span>
+                          {completo && <CheckCircle2 className={cn("h-4 w-4 shrink-0", ativo ? "" : "text-emerald-600")} />}
+                        </button>
+                      );
+                    })}
+                    {podeSalas && ciclo.data && (
+                      <SalasDoSetor setor={setor.data} templateId={ciclo.data.template_id} podeAjustar salas={salas}
+                        gatilho={<button type="button" className="flex h-11 shrink-0 items-center gap-1 rounded-full border border-dashed px-3 text-sm text-primary hover:bg-primary/5" aria-label="Cadastrar sala">
+                          <Plus className="h-4 w-4" />Sala</button>} />
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm">
-                <Progress value={(respondidos / itens.length) * 100} className="h-2 flex-1" />
-                <span className="num-display whitespace-nowrap">{respondidos}/{itens.length}</span>
+                <span className="max-w-[45%] truncate font-medium">{nomeEscopo(escopo)}</span>
+                <Progress value={pEscopo.total ? (pEscopo.feitos / pEscopo.total) * 100 : 0} className="h-2 flex-1" />
+                <span className="num-display whitespace-nowrap">{pEscopo.feitos}/{pEscopo.total}</span>
               </div>
+              {salas.length > 0 && <p className="text-[11px] text-muted-foreground">Setor inteiro, com as salas: {respondidos}/{itens.length} itens respondidos</p>}
               {!editavel && (
                 <p className="text-xs text-muted-foreground">
                   Somente leitura: {ciclo.data && !ABERTO.includes(ciclo.data.status) ? "a coleta deste ciclo está fechada." : "você não está atribuído a este setor."}
@@ -277,7 +328,7 @@ export default function ColetaSetor() {
                   <List className="mr-1 h-4 w-4" />Lista
                 </Button>
                 <Button variant={verFiltros ? "secondary" : "outline"} className="h-11" onClick={() => setVerFiltros((v) => !v)} aria-label="Filtros">
-                  <Filter className="h-4 w-4" />{Object.values(filtros).some(Boolean) && <span className="ml-1 h-2 w-2 rounded-full bg-primary" />}
+                  <Filter className="h-4 w-4" />{filtrando && <span className="ml-1 h-2 w-2 rounded-full bg-primary" />}
                 </Button>
               </div>
               {verFiltros && (
@@ -304,19 +355,8 @@ export default function ColetaSetor() {
                       {Object.entries(CRITICALITY_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  {(ambientes.data ?? []).some((a) => a.cycle_sector_id === sectorId) && (
-                    <Select value={filtros.ambiente || "todos"} onValueChange={(v) => setFiltros((f) => ({ ...f, ambiente: v === "todos" ? "" : v }))}>
-                      <SelectTrigger className="h-11"><SelectValue placeholder="Sala" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="todos">Setor e salas</SelectItem>
-                        <SelectItem value="setor">Só nível do setor</SelectItem>
-                        {(ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId)
-                          .map((a) => <SelectItem key={a.id} value={a.id}>{nomeAmbiente.get(a.id)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  {Object.values(filtros).some(Boolean) && (
-                    <Button variant="ghost" className="h-11" onClick={() => setFiltros(FILTROS_VAZIOS)}>Limpar filtros</Button>
+                  {filtrando && (
+                    <Button variant="ghost" className="h-11" onClick={() => setFiltros({ ...FILTROS_VAZIOS, ambiente: escopo })}>Limpar filtros</Button>
                   )}
                 </div>
               )}
@@ -327,14 +367,16 @@ export default function ColetaSetor() {
             <Card>
               <CardContent className="p-3">
                 <GaleriaFotos hospitalId={setor.data.hospital_id} cycleId={setor.data.cycle_id} sectorId={setor.data.id} phase="setor"
-                  salas={(ambientes.data ?? []).filter((a) => a.cycle_sector_id === sectorId)}
-                  podeEnviar={editavel && pode("diagnosis.evidence.upload")} titulo="Fotos do setor e das salas" compacta />
+                  salas={salas} sala={escopo === "setor" ? null : escopo}
+                  podeEnviar={editavel && pode("diagnosis.evidence.upload")} titulo={`Fotos · ${nomeEscopo(escopo)}`} compacta />
               </CardContent>
             </Card>
           )}
 
           {visiveis.length === 0 ? (
-            <EstadoVazio titulo="Nenhum item com esses filtros" />
+            pEscopo.total === 0
+              ? <EstadoVazio titulo={`${nomeEscopo(escopo)} sem itens`} texto="Esta sala não tem domínios marcados. Edite a sala e escolha o que será avaliado nela." />
+              : <EstadoVazio titulo="Nenhum item com esses filtros" />
           ) : modo === "lista" ? (
             <ul className="divide-y rounded-2xl border bg-card">
               {visiveis.map((i) => {
@@ -348,7 +390,6 @@ export default function ColetaSetor() {
                         <span className="block truncate text-sm">{i.req.question}</span>
                         <span className="block text-[11px] text-muted-foreground">
                           {i.req.code} · {CRITICALITY_LABEL[i.req.criticality]}
-                          {i.resp.cycle_environment_id ? ` · ${nomeAmbiente.get(i.resp.cycle_environment_id)}` : ""}
                         </span>
                       </span>
                       <PriorityBadge priority={prioridadeDe(i.rascunho)} />
@@ -361,7 +402,10 @@ export default function ColetaSetor() {
           ) : atual && (
             <Card>
               <CardContent className="p-3 sm:p-4">
-                <p className="mb-2 text-xs text-muted-foreground">Item {idx + 1} de {visiveis.length}</p>
+                <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {escopo === "setor" ? <ClipboardList className="h-3.5 w-3.5" /> : <IconeSala tipo={salas.find((x) => x.id === escopo)?.environment_type ?? "outro"} className="h-3.5 w-3.5" />}
+                  <span className="font-medium text-foreground">{nomeEscopo(escopo)}</span> · item {idx + 1} de {visiveis.length}
+                </p>
                 <EditorItem
                   key={atual.resp.id}
                   req={atual.req} resp={atual.resp} rascunho={atual.rascunho}
@@ -391,9 +435,15 @@ export default function ColetaSetor() {
                   <ChevronLeft className="mr-1 h-5 w-5" />Anterior
                 </Button>
                 <span className="num-display w-16 text-center text-sm">{idx + 1}/{visiveis.length}</span>
-                <Button className="h-12 flex-1" disabled={idx >= visiveis.length - 1} onClick={() => irPara(1)}>
-                  Próximo<ChevronRight className="ml-1 h-5 w-5" />
-                </Button>
+                {idx >= visiveis.length - 1 && proxEscopo ? (
+                  <Button className="h-12 min-w-0 flex-1" onClick={() => trocarEscopo(proxEscopo)}>
+                    <span className="truncate">Próxima: {nomeEscopo(proxEscopo)}</span><ChevronRight className="ml-1 h-5 w-5 shrink-0" />
+                  </Button>
+                ) : (
+                  <Button className="h-12 flex-1" disabled={idx >= visiveis.length - 1} onClick={() => irPara(1)}>
+                    Próximo<ChevronRight className="ml-1 h-5 w-5" />
+                  </Button>
+                )}
               </div>
             </div>
           )}

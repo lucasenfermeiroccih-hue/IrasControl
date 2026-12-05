@@ -35,9 +35,11 @@ function useMiniaturas(fotos: DiagnosisPhoto[]) {
  * As fotos são regravadas em JPEG sem metadados antes do envio. Não fotografe
  * pacientes, acompanhantes, pulseiras nem telas com dados de paciente.
  */
-export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, salas = [], podeEnviar, titulo, compacta }: {
+export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, salas = [], podeEnviar, titulo, compacta, sala: salaFixa }: {
   hospitalId: string; cycleId: string; sectorId: string | null; phase: "setor" | "antes" | "depois";
   actionId?: string | null; salas?: CycleEnvironment[]; podeEnviar: boolean; titulo?: string; compacta?: boolean;
+  /** Só as fotos desta sala (null = só as do geral do setor); as fotos novas vão para ela. Sem a prop: todas. */
+  sala?: string | null;
 }) {
   const qc = useQueryClient();
   const camera = useRef<HTMLInputElement>(null);
@@ -54,7 +56,7 @@ export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, s
     queryFn: async () => (await listPhotos(cycleId, actionId ? { actionId } : { sectorId }))
       .filter((f) => f.phase === phase),
   });
-  const lista = fotos.data ?? [];
+  const lista = (fotos.data ?? []).filter((f) => salaFixa === undefined || (f.cycle_environment_id ?? null) === salaFixa);
   const urls = useMiniaturas(lista);
   const nomeSala = new Map(salas.map((s) => [s.id, s.name]));
 
@@ -65,7 +67,8 @@ export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, s
     let ok = 0;
     for (const file of files) {
       try {
-        const r = await uploadPhoto({ hospitalId, cycleId, sectorId, phase, actionId, environmentId: sala || null, file,
+        const r = await uploadPhoto({ hospitalId, cycleId, sectorId, phase, actionId,
+                                      environmentId: salaFixa !== undefined ? salaFixa : sala || null, file,
                                       caption: legenda.trim() || undefined, containsPersonalData: pessoal });
         if (!r.duplicate) ok += 1;
       } catch (e) {
@@ -119,11 +122,11 @@ export function GaleriaFotos({ hospitalId, cycleId, sectorId, phase, actionId, s
 
       {podeEnviar && (
         <div className="space-y-2 rounded-lg border border-dashed p-3">
-          <div className={salas.length > 0 && phase === "setor" ? "grid gap-2 sm:grid-cols-2" : "grid gap-2"}>
+          <div className={salas.length > 0 && phase === "setor" && salaFixa === undefined ? "grid gap-2 sm:grid-cols-2" : "grid gap-2"}>
             <Input value={legenda} maxLength={500} onChange={(e) => setLegenda(e.target.value)}
               placeholder={phase === "antes" ? "Legenda (ex.: piso com fissuras)" : phase === "depois" ? "Legenda (ex.: piso trocado)" : "Legenda (ex.: posto de enfermagem)"}
               aria-label="Legenda da foto" />
-            {salas.length > 0 && phase === "setor" && (
+            {salas.length > 0 && phase === "setor" && salaFixa === undefined && (
               <select className={selectCls} value={sala} onChange={(e) => setSala(e.target.value)} aria-label="Sala da foto">
                 <option value="">Setor (sem sala)</option>
                 {salas.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

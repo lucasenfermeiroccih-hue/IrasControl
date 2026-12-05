@@ -205,3 +205,31 @@ export function setoresColetaveis<T extends { id: string }>(
   }
   return access.permissions.includes("diagnosis.collect") ? setores : [];
 }
+
+// ------------------------------------------------------------------ roteiro por sala
+/** "setor" = checklist geral do setor; senão, id da sala. */
+export const escopoDe = (i: { resp: Pick<Response, "cycle_environment_id"> }) => i.resp.cycle_environment_id ?? "setor";
+
+/** Respondidos e total de cada parte do roteiro (geral do setor e cada sala). */
+export function progressoPorEscopo<T extends { resp: Pick<Response, "cycle_environment_id">; rascunho: Pick<Rascunho, "status"> }>(itens: T[]) {
+  const m = new Map<string, { feitos: number; total: number }>();
+  for (const i of itens) {
+    const k = escopoDe(i);
+    const p = m.get(k) ?? { feitos: 0, total: 0 };
+    p.total += 1;
+    if (i.rascunho.status) p.feitos += 1;
+    m.set(k, p);
+  }
+  return m;
+}
+
+/**
+ * Próxima parte do roteiro depois de `atual`: a primeira, na ordem, que ainda
+ * tem item sem resposta; se todas depois dela estiverem completas, a seguinte
+ * na ordem; null quando `atual` é a última.
+ */
+export function proximoEscopo(ordem: string[], progresso: Map<string, { feitos: number; total: number }>, atual: string): string | null {
+  const i = ordem.indexOf(atual);
+  const depois = ordem.slice(i + 1).filter((k) => (progresso.get(k)?.total ?? 0) > 0);
+  return depois.find((k) => { const p = progresso.get(k); return !!p && p.feitos < p.total; }) ?? depois[0] ?? null;
+}

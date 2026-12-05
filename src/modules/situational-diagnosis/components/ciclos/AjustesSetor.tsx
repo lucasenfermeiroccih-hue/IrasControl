@@ -153,18 +153,34 @@ export function EditarSetor({ setor, templateId }: { setor: CycleSector; templat
   );
 }
 
+/** Domínios que se conferem sala a sala; os demais (gestão, documentos, processos) ficam no checklist geral do setor. */
+const DOMINIOS_DE_SALA = ["D03", "D04", "D05", "D07", "D11", "D12", "D15", "D16"];
+
 function Dominios({ lista, valor, onChange }: {
   lista: { code: string; name: string }[]; valor: string[]; onChange: (v: string[]) => void;
 }) {
   const alternar = (code: string, v: boolean) => onChange(v ? [...new Set([...valor, code])] : valor.filter((c) => c !== code));
+  const daSala = lista.filter((d) => DOMINIOS_DE_SALA.includes(d.code));
+  const outros = lista.filter((d) => !DOMINIOS_DE_SALA.includes(d.code));
+  const outrosMarcados = outros.filter((d) => valor.includes(d.code)).length;
+  const item = (d: { code: string; name: string }) => (
+    <label key={d.code} className="flex items-start gap-2 py-0.5 text-xs leading-snug">
+      <Checkbox className="mt-0.5" checked={valor.includes(d.code)} onCheckedChange={(v) => alternar(d.code, v === true)} />
+      <span><span className="font-mono text-muted-foreground">{d.code}</span> {d.name}</span>
+    </label>
+  );
   return (
-    <div className="grid max-h-48 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
-      {lista.map((d) => (
-        <label key={d.code} className="flex items-center gap-2 text-xs">
-          <Checkbox checked={valor.includes(d.code)} onCheckedChange={(v) => alternar(d.code, v === true)} />
-          <span className="font-mono text-muted-foreground">{d.code}</span><span className="truncate">{d.name}</span>
-        </label>
-      ))}
+    <div className="space-y-2 rounded-md border p-2">
+      <p className="text-[11px] text-muted-foreground">Recomendados para conferir sala a sala:</p>
+      <div className="grid gap-x-3 sm:grid-cols-2">{daSala.map(item)}</div>
+      {outros.length > 0 && (
+        <details className="text-xs" open={outrosMarcados > 0}>
+          <summary className="cursor-pointer text-muted-foreground">
+            Outros domínios ({outrosMarcados} marcados) — normalmente avaliados no checklist geral do setor
+          </summary>
+          <div className="mt-1 grid gap-x-3 sm:grid-cols-2">{outros.map(item)}</div>
+        </details>
+      )}
     </div>
   );
 }
@@ -244,8 +260,8 @@ export function SalasDoSetor({ setor, salas, templateId, podeAjustar, gatilho }:
         <DialogHeader>
           <DialogTitle>Salas · {setor.name}</DialogTitle>
           <DialogDescription>
-            Cada sala recebe os itens do setor dos domínios marcados para ela (por padrão: estrutura física, controle de
-            infecção, limpeza e resíduos). Os itens gerais do setor continuam valendo.
+            Cada sala tem o próprio checklist, feito na coleta separado do geral do setor. Por padrão a sala confere
+            estrutura física, controle de infecção, limpeza e resíduos.
           </DialogDescription>
         </DialogHeader>
 
@@ -269,18 +285,25 @@ export function SalasDoSetor({ setor, salas, templateId, podeAjustar, gatilho }:
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <IconeSala tipo={s.environment_type} className="text-muted-foreground" />
-                    <span className="min-w-0 flex-1 font-medium">{s.name}</span>
-                    <Badge variant="outline">{ENVIRONMENT_TYPES[s.environment_type] ?? s.environment_type}</Badge>
-                    <span className="text-xs text-muted-foreground" title={(s.domain_codes ?? []).map((d) => nomeDominio.get(d) ?? d).join(", ")}>
-                      {(s.domain_codes ?? []).length ? (s.domain_codes ?? []).join(" · ") : "sem domínios"}
-                    </span>
+                  <div className="flex items-start gap-2">
+                    <IconeSala tipo={s.environment_type} className="mt-0.5 h-5 w-5 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="break-words font-medium leading-snug">{s.name}</span>
+                        <Badge variant="outline" className="shrink-0 font-normal">{ENVIRONMENT_TYPES[s.environment_type] ?? s.environment_type}</Badge>
+                      </div>
+                      <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground"
+                        title={(s.domain_codes ?? []).map((d) => nomeDominio.get(d) ?? d).join(", ")}>
+                        {(s.domain_codes ?? []).length
+                          ? `${(s.domain_codes ?? []).length} ${(s.domain_codes ?? []).length === 1 ? "domínio" : "domínios"}: ${(s.domain_codes ?? []).join(" · ")}`
+                          : "Sem domínios: edite para escolher o que avaliar nesta sala"}
+                      </p>
+                    </div>
                     {editavel && (
-                      <>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Editar ${s.name}`} onClick={() => setEditando(s)}><Pencil className="h-4 w-4" /></Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remover ${s.name}`} onClick={() => remover(s)}><Trash2 className="h-4 w-4" /></Button>
-                      </>
+                      <div className="flex shrink-0 gap-1">
+                        <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={`Editar ${s.name}`} onClick={() => setEditando(s)}><Pencil className="h-4 w-4" /></Button>
+                        <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={`Remover ${s.name}`} onClick={() => remover(s)}><Trash2 className="h-4 w-4" /></Button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -317,7 +340,11 @@ export function SalasDoSetor({ setor, salas, templateId, podeAjustar, gatilho }:
             </div>
             {nomes.length > 1 && <p className="text-xs text-muted-foreground">Vai cadastrar: {nomes.slice(0, 4).join(", ")}{nomes.length > 4 ? ` … ${nomes.at(-1)}` : ""}</p>}
             <div className="space-y-1">
-              <p className="text-xs font-medium">Domínios avaliados nestas salas</p>
+              <p className="text-xs font-medium">O que conferir nestas salas</p>
+              <p className="text-[11px] text-muted-foreground">
+                Cada sala tem checklist próprio, separado do geral do setor. Marque só o que muda de uma sala para outra;
+                gestão, documentos e processos ficam no geral do setor.
+              </p>
               {dominios.isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Dominios lista={dominios.data ?? []} valor={doms} onChange={(v) => setNova({ ...nova, domain_codes: v })} />}
             </div>
             <DialogFooter>
