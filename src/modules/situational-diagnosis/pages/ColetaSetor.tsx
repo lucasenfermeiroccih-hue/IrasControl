@@ -21,6 +21,7 @@ import { GaleriaFotos } from "../components/fotos/GaleriaFotos";
 import { AvisoSemInternet } from "../components/coleta/AvisoSemInternet";
 import { SalasDoSetor } from "../components/ciclos/AjustesSetor";
 import { IconeSala } from "../components/ciclos/TipoSala";
+import { RoteiroSalas } from "../components/coleta/RoteiroSalas";
 import { BASE_ROUTE, CRITICALITY_LABEL, ENVIRONMENT_TYPES, RESPONSE_STATUSES } from "../constants";
 import {
   getCycle, listCycleRequirements, listEnvironments, listEvidences, listResponses, submitSector,
@@ -227,11 +228,6 @@ export default function ColetaSetor() {
   const proxEscopo = proximoEscopo(ordem, progresso, escopo);
   const filtrando = !!(filtros.dominio || filtros.status || filtros.criticidade);
   const podeSalas = !!ciclo.data && pode("diagnosis.cycles.manage") && ["draft", "planned", "in_progress"].includes(ciclo.data.status);
-  const faixaSalas = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = faixaSalas.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    el?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" });
-  }, [escopo]);
   const trocarEscopo = (k: string) => {
     descarregar();
     setFiltros((f) => ({ ...f, ambiente: k }));
@@ -282,41 +278,21 @@ export default function ColetaSetor() {
                   <SectorStatusBadge status={setor.data.status} />
                 </div>
               </div>
-              {(salas.length > 0 || podeSalas) && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground">Roteiro do levantamento: geral do setor e cada sala</p>
-                  <div ref={faixaSalas} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Partes do levantamento">
-                    {ordem.map((k) => {
-                      const p = progresso.get(k) ?? { feitos: 0, total: 0 };
-                      const ativo = k === escopo;
-                      const completo = p.total > 0 && p.feitos === p.total;
-                      const sala = salas.find((x) => x.id === k);
-                      return (
-                        <button key={k} type="button" role="tab" aria-selected={ativo} onClick={() => trocarEscopo(k)}
-                          className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors",
-                            ativo ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted/60",
-                            !ativo && completo && "border-emerald-600/50")}>
-                          {k === "setor" ? <ClipboardList className="h-4 w-4 shrink-0" /> : <IconeSala tipo={sala?.environment_type ?? "outro"} />}
-                          <span className="max-w-[10rem] truncate">{nomeEscopo(k)}</span>
-                          <span className={cn("font-mono text-[11px]", ativo ? "opacity-90" : "text-muted-foreground")}>{p.feitos}/{p.total}</span>
-                          {completo && <CheckCircle2 className={cn("h-4 w-4 shrink-0", ativo ? "" : "text-emerald-600")} />}
-                        </button>
-                      );
-                    })}
-                    {podeSalas && ciclo.data && (
-                      <SalasDoSetor setor={setor.data} templateId={ciclo.data.template_id} podeAjustar salas={salas}
-                        gatilho={<button type="button" className="flex h-11 shrink-0 items-center gap-1 rounded-full border border-dashed px-3 text-sm text-primary hover:bg-primary/5" aria-label="Cadastrar sala">
-                          <Plus className="h-4 w-4" />Sala</button>} />
-                    )}
-                  </div>
+              {(salas.length > 0 || podeSalas) ? (
+                <RoteiroSalas ordem={ordem} escopo={escopo} progresso={progresso} salas={salas} nome={nomeEscopo}
+                  onTrocar={trocarEscopo} setorInteiro={{ feitos: respondidos, total: itens.length }}
+                  cadastrarSala={podeSalas && ciclo.data ? (
+                    <SalasDoSetor setor={setor.data} templateId={ciclo.data.template_id} podeAjustar salas={salas}
+                      gatilho={<button type="button" className="flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed text-sm font-medium text-primary hover:bg-primary/5">
+                        <Plus className="h-4 w-4" />Cadastrar sala</button>} />
+                  ) : undefined} />
+              ) : (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="max-w-[45%] truncate font-medium">{nomeEscopo(escopo)}</span>
+                  <Progress value={pEscopo.total ? (pEscopo.feitos / pEscopo.total) * 100 : 0} className="h-2 flex-1" />
+                  <span className="num-display whitespace-nowrap">{pEscopo.feitos}/{pEscopo.total}</span>
                 </div>
               )}
-              <div className="flex items-center gap-2 text-sm">
-                <span className="max-w-[45%] truncate font-medium">{nomeEscopo(escopo)}</span>
-                <Progress value={pEscopo.total ? (pEscopo.feitos / pEscopo.total) * 100 : 0} className="h-2 flex-1" />
-                <span className="num-display whitespace-nowrap">{pEscopo.feitos}/{pEscopo.total}</span>
-              </div>
-              {salas.length > 0 && <p className="text-[11px] text-muted-foreground">Setor inteiro, com as salas: {respondidos}/{itens.length} itens respondidos</p>}
               {!editavel && (
                 <p className="text-xs text-muted-foreground">
                   Somente leitura: {ciclo.data && !ABERTO.includes(ciclo.data.status) ? "a coleta deste ciclo está fechada." : "você não está atribuído a este setor."}
