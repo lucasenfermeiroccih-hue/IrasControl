@@ -15,6 +15,14 @@ export const SITUACAO_NORMA: Record<string, { rotulo: string; cor: string }> = {
   sem_dados: { rotulo: "Sem dados", cor: "border-slate-400 text-slate-600" },
 };
 
+/** Prazo máximo de uma ação sugerida pela IA, por prioridade (o mesmo da função de análise). */
+export const PRAZO_MAX_DIAS: Record<string, number> = { P0: 7, P1: 30, P2: 90, P3: 180 };
+/** Prazo em dias da sugestão, limitado pela prioridade (análises antigas podiam trazer P0 com até 365 dias). */
+export const prazoDaSugestao = (dias: number | null | undefined, prioridade: string) => {
+  const max = PRAZO_MAX_DIAS[prioridade] ?? 90;
+  return Math.max(1, Math.min(max, Math.round(Number(dias)) || Math.min(30, max)));
+};
+
 /** Soma dias a uma data ISO (AAAA-MM-DD), no calendário. */
 export function somarDias(iso: string, dias: number) {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -35,7 +43,7 @@ export function acaoDaSugestao(s: AiAcao5w2h, ctx: {
   return {
     hospital_id: ctx.hospital_id, cycle_id: ctx.cycle_id, cycle_sector_id: ctx.cycle_sector_id,
     what: s.what.slice(0, 1000), why: porQue || null, where_text: s.where || ctx.setor, who_name: s.who || null,
-    due_date: somarDias(ctx.hoje, s.when_days || 30), how: como || null, priority: s.priority,
+    due_date: somarDias(ctx.hoje, prazoDaSugestao(s.when_days, s.priority)), how: como || null, priority: s.priority,
     problem_cause: requisitos.length ? `Sugerida pela análise de IA · requisitos ${requisitos.join(", ")}` : "Sugerida pela análise de IA",
     status: "not_started", progress: 0, ...(ctx.userId ? { created_by: ctx.userId } : {}),
   };

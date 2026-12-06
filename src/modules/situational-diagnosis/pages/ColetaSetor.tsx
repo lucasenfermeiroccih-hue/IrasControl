@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -328,36 +329,45 @@ export default function ColetaSetor() {
                 <Button variant={modo === "lista" ? "default" : "outline"} className="h-11 flex-1" onClick={() => { descarregar(); setModo("lista"); }}>
                   <List className="mr-1 h-4 w-4" />Lista
                 </Button>
-                <Button variant={verFiltros ? "secondary" : "outline"} className="h-11" onClick={() => setVerFiltros((v) => !v)} aria-label="Filtros">
+                <Button variant={verFiltros ? "secondary" : "outline"} className="h-11" onClick={() => setVerFiltros((v) => !v)} aria-label={verFiltros ? "Esconder filtros" : "Mostrar filtros"} aria-expanded={verFiltros}>
                   <Filter className="h-4 w-4" />{filtrando && <span className="ml-1 h-2 w-2 rounded-full bg-primary" />}
                 </Button>
               </div>
               {verFiltros && (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="space-y-1">
+                  <Label htmlFor="filtro-dominio" className="text-xs">Domínio</Label>
                   <Select value={filtros.dominio || "todos"} onValueChange={(v) => setFiltros((f) => ({ ...f, dominio: v === "todos" ? "" : v }))}>
-                    <SelectTrigger className="h-11"><SelectValue placeholder="Domínio" /></SelectTrigger>
+                    <SelectTrigger id="filtro-dominio" className="h-11"><SelectValue placeholder="Domínio" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Todos os domínios</SelectItem>
                       {dominios.map(([c, n]) => <SelectItem key={c} value={c}>{n}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  </div>
+                  <div className="space-y-1">
+                  <Label htmlFor="filtro-status" className="text-xs">Status da resposta</Label>
                   <Select value={filtros.status || "todos"} onValueChange={(v) => setFiltros((f) => ({ ...f, status: v === "todos" ? "" : v }))}>
-                    <SelectTrigger className="h-11"><SelectValue placeholder="Status" /></SelectTrigger>
+                    <SelectTrigger id="filtro-status" className="h-11"><SelectValue placeholder="Status" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Todos os status</SelectItem>
                       <SelectItem value="pendente">Sem resposta</SelectItem>
                       {RESPONSE_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  </div>
+                  <div className="space-y-1">
+                  <Label htmlFor="filtro-criticidade" className="text-xs">Criticidade</Label>
                   <Select value={filtros.criticidade || "todas"} onValueChange={(v) => setFiltros((f) => ({ ...f, criticidade: v === "todas" ? "" : v }))}>
-                    <SelectTrigger className="h-11"><SelectValue placeholder="Criticidade" /></SelectTrigger>
+                    <SelectTrigger id="filtro-criticidade" className="h-11"><SelectValue placeholder="Criticidade" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todas">Todas as criticidades</SelectItem>
                       {Object.entries(CRITICALITY_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  </div>
                   {filtrando && (
-                    <Button variant="ghost" className="h-11" onClick={() => setFiltros({ ...FILTROS_VAZIOS, ambiente: escopo })}>Limpar filtros</Button>
+                    <Button variant="ghost" className="h-11 self-end" onClick={() => setFiltros({ ...FILTROS_VAZIOS, ambiente: escopo })}>Limpar filtros</Button>
                   )}
                 </div>
               )}
@@ -371,7 +381,7 @@ export default function ColetaSetor() {
               <CardContent className="p-3">
                 <GaleriaFotos hospitalId={setor.data.hospital_id} cycleId={setor.data.cycle_id} sectorId={setor.data.id} phase="setor"
                   salas={salas} sala={escopo === "setor" ? null : escopo}
-                  podeEnviar={editavel && pode("diagnosis.evidence.upload")} titulo={`Fotos · ${nomeEscopo(escopo)}`} compacta />
+                  podeEnviar={editavel && pode("diagnosis.evidence.upload")} podeRevisar={pode("diagnosis.review")} titulo={`Fotos · ${nomeEscopo(escopo)}`} compacta />
               </CardContent>
             </Card>
           )}

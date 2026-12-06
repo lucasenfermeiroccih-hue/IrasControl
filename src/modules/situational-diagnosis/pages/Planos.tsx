@@ -12,7 +12,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { addActionUpdate, listActions, listActionUpdates } from "../api";
+import { addActionUpdate, listActions, listActionUpdates, saveAction } from "../api";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useAlertasVencidas } from "../hooks/useAlertasVencidas";
+import { novoEstadoDaAcao } from "../lib/gestao";
 import { ORDEM_PRIORIDADE } from "../calculations/risk";
 import { PriorityBadge } from "../components/Badges";
 import { EstadoVazio, ModuleShell } from "../components/ModuleShell";
@@ -24,6 +30,7 @@ import { useAccess, useCurrentCycle, useCycleSectors, useDiagContext, usePeople 
 import { acaoAberta, acaoVencida, dataBR, diasEntre } from "../lib/relatorios";
 import type { RascunhoAcao } from "../lib/gestao";
 import type { ActionPlan } from "../types";
+import { hojeLocal } from "../lib/andamento";
 
 const TODOS = "__todos__";
 const EFICACIA: Record<string, string> = { effective: "Eficaz", partially_effective: "Parcialmente eficaz", not_effective: "Não eficaz" };
@@ -35,17 +42,25 @@ function Andamento({ acao, aberto, onClose, podeEditar }: { acao: ActionPlan | n
   const [nota, setNota] = useState("");
   const [progresso, setProgresso] = useState<string>("");
   const [salvando, setSalvando] = useState(false);
+  const [perguntarConcluir, setPerguntarConcluir] = useState(false);
   const historico = useQuery({ queryKey: ["diag", "action-updates", acao?.id], queryFn: () => listActionUpdates(acao!.id), enabled: !!acao && aberto });
-  const registrar = async () => {
+  /** `concluir`: resposta à pergunta feita quando o progresso informado é 100%. */
+  const registrar = async (concluir?: boolean) => {
     if (!acao || !userId || nota.trim().length < 3) { toast.error("Escreva o andamento (mínimo de 3 caracteres)"); return; }
-    const p = progresso === "" ? undefined : Math.max(0, Math.min(100, Number(progresso)));
+    const p = progresso === "" ? undefined : Math.max(0, Math.min(100, Math.round(Number(progresso))));
+    if (p === 100 && concluir === undefined && !["done", "validated", "cancelled"].includes(acao.status)) { setPerguntarConcluir(true); return; }
+    setPerguntarConcluir(false);
+    const novo = novoEstadoDaAcao(acao, p, concluir === true);
     setSalvando(true);
     try {
       await addActionUpdate({ hospital_id: acao.hospital_id, cycle_id: acao.cycle_id, action_id: acao.id, note: nota.trim(),
-        progress: p, status: acao.status, created_by: userId });
+        progress: p, status: novo.status, created_by: userId });
+      // a barra lê o progresso da ação: grava o informado (e o status, se mudou)
+      if (novo.mudou) await saveAction({ id: acao.id, hospital_id: acao.hospital_id, cycle_id: acao.cycle_id, progress: novo.progress, status: novo.status });
       setNota(""); setProgresso("");
       await qc.invalidateQueries({ queryKey: ["diag"] });
-      toast.success("Andamento registrado");
+      toast.success(novo.status === "done" && acao.status !== "done" ? "Andamento registrado e ação concluída" : "Andamento registrado",
+        novo.aviso ? { description: novo.aviso } : undefined);
     } catch (e) {
       toast.error("Não foi possível registrar", { description: (e as Error).message });
     } finally { setSalvando(false); }
@@ -67,7 +82,7 @@ function Andamento({ acao, aberto, onClose, podeEditar }: { acao: ActionPlan | n
                 <Label htmlFor="prog-andamento" className="text-xs">Progresso informado (%)</Label>
                 <Input id="prog-andamento" type="number" min={0} max={100} value={progresso} onChange={(e) => setProgresso(e.target.value)} className="h-9 w-28" />
               </div>
-              <Button onClick={registrar} disabled={salvando}>{salvando && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Registrar</Button>
+              <Button onClick={() => void registrar()} disabled={salvando}>{salvando && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Registrar</Button>
             </div>
           </div>
         )}
@@ -84,6 +99,20 @@ function Andamento({ acao, aberto, onClose, podeEditar }: { acao: ActionPlan | n
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Fechar</Button></DialogFooter>
       </DialogContent>
+      <AlertDialog open={perguntarConcluir} onOpenChange={setPerguntarConcluir}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Progresso de 100%: concluir a ação?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Concluída, ela sai das ações abertas e não conta mais como vencida. A eficácia ainda precisa ser verificada depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => void registrar(false)}>Só registrar 100%</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void registrar(true)}>Concluir a ação</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
@@ -104,7 +133,8 @@ export default function Planos() {
   const [editando, setEditando] = useState<RascunhoAcao | null>(null);
   const [andamento, setAndamento] = useState<ActionPlan | null>(null);
 
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeLocal();
+  useAlertasVencidas(cycleId, pode("diagnosis.view"));
   const nomeSetor = useMemo(() => new Map((setores.data ?? []).map((s) => [s.id, s.name])), [setores.data]);
   const todas = useMemo(() => acoes.data ?? [], [acoes.data]);
   const lista = useMemo(() => todas
@@ -130,8 +160,14 @@ export default function Planos() {
     if (!cycle) return;
     setGerandoAD(true);
     try {
-      const n = await baixarRelatorioAntesDepois({ ciclo: cycle, acoes: lista, nomeSetor: setorDe, nomePessoa: pessoaDe });
+      const filtro = [
+        fStatus !== TODOS ? (fStatus === "abertas" ? "abertas" : ACTION_STATUS_LABEL[fStatus] ?? fStatus) : "",
+        fPrior !== TODOS ? fPrior : "", fSetor !== TODOS ? setorDe(fSetor) : "", soVencidas ? "só vencidas" : "",
+      ].filter(Boolean).join(", ");
+      const n = await baixarRelatorioAntesDepois({ ciclo: cycle, acoes: lista, nomeSetor: setorDe, nomePessoa: pessoaDe,
+                                                   totalCiclo: todas.length, filtro });
       if (n === 0) toast.info("Nenhuma das ações filtradas tem fotos de antes ou depois");
+      else if (lista.length < todas.length) toast.info(`PDF parcial: ${n} ação(ões) com fotos entre ${lista.length} filtrada(s) de ${todas.length}`, { description: "A cobertura está escrita no topo do PDF. Tire os filtros para o relatório completo." });
     } catch (e) {
       toast.error("Não foi possível gerar o relatório", { description: (e as Error).message });
     } finally {

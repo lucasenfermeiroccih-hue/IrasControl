@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -15,7 +15,7 @@ import { CycleStatusBadge } from "../components/Badges";
 import { Heatmap } from "../components/gestao/Heatmap";
 import { CriteriosMaturidade, PainelDimensoes } from "../components/gestao/Dimensoes";
 import { useAccess, useCurrentCycle, useInstallation, useMetrics, useSyncStatus } from "../hooks/useDiagnosis";
-import { refreshOverdue } from "../api";
+import { useAlertasVencidas } from "../hooks/useAlertasVencidas";
 import { historicoDeCiclos } from "../api-gestao";
 import { conformidade, cobertura, pct } from "../calculations/scoring";
 import { dimensoesDoCiclo, paretoAcumulado } from "../calculations/metrics";
@@ -45,7 +45,6 @@ export default function VisaoGeral() {
   const { limites } = useInstallation();
   const metrics = useMetrics(cycleId);
   const sync = useSyncStatus();
-  const qc = useQueryClient();
   const m = metrics.data;
 
   const historico = useQuery({
@@ -55,13 +54,8 @@ export default function VisaoGeral() {
     staleTime: 5 * 60_000,
   });
 
-  // ações vencidas viram alerta: uma vez por ciclo aberto na sessão
-  const avisado = useRef<string | null>(null);
-  useEffect(() => {
-    if (!cycleId || !pode("diagnosis.view") || avisado.current === cycleId) return;
-    avisado.current = cycleId;
-    refreshOverdue(cycleId).then((n) => { if (n > 0) void qc.invalidateQueries({ queryKey: ["diag", "metrics", cycleId] }); }).catch(() => undefined);
-  }, [cycleId, pode, qc]);
+  // ações vencidas viram alerta: uma vez por ciclo na sessão (também em Planos e no Ciclo)
+  useAlertasVencidas(cycleId, pode("diagnosis.view"));
 
   const anterior = useMemo(() => {
     const h = historico.data;
@@ -89,7 +83,7 @@ export default function VisaoGeral() {
 
   return (
     <ModuleShell titulo="Visão geral" descricao="Painel executivo do ciclo em foco"
-      acoes={cycleId && <Button variant="outline" size="sm" onClick={() => void metrics.refetch()} title="Atualizar"><RefreshCw className="h-4 w-4" /></Button>}>
+      acoes={cycleId && <Button variant="outline" size="sm" onClick={() => void metrics.refetch()} title="Atualizar" aria-label="Atualizar os números do painel"><RefreshCw className="h-4 w-4" /></Button>}>
       {carregandoCiclos ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : cycles.length === 0 || !cycle ? (
