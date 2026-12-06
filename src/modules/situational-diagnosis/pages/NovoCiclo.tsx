@@ -19,6 +19,7 @@ import { createCycle, getTemplateContent, listTemplateSectors, listTemplates, se
 import { listHospitalSectors } from "../api-ciclos";
 import { BASE_ROUTE, CYCLE_ROLES, ENVIRONMENT_TYPES, ROLE_LABEL, SHIFTS, type CycleRole } from "../constants";
 import { estimarItens } from "../components/ciclos/regras";
+import { pendenciasDeAbertura } from "../lib/andamento";
 import type { TemplateSector } from "../types";
 
 const PASSOS = [
@@ -57,6 +58,8 @@ export default function NovoCiclo() {
   const [amostra, setAmostra] = useState({ min_leitos: 3, min_observacoes: 5, pct_ambientes: 30, observacao: "" });
   const [ativacao, setAtivacao] = useState<Ativacao>("in_progress");
   const [salvando, setSalvando] = useState(false);
+  const [cienteDasPendencias, setCiente] = useState(false);
+  const [dataParaTodos, setDataParaTodos] = useState("");
 
   const templates = useQuery({ queryKey: ["diag", "templates"], queryFn: listTemplates });
   const publicados = (templates.data ?? []).filter((t) => t.status === "published" && (t.hospital_id === null || t.hospital_id === hospitalId));
@@ -67,6 +70,13 @@ export default function NovoCiclo() {
   const grupos = useMemo(() => new Map((conteudo.data?.groups ?? []).map((g) => [g.code, g.rule])), [conteudo.data]);
   const estimativa = (s: SetorEscolhido) => conteudo.data
     ? estimarItens(conteudo.data.requirements, grupos, s, s.environments.map((e) => e.environment_type), turnos) : 0;
+
+  // A1/A3: o que falta antes de abrir a coleta (gestor, revisor, salas, data e itens por setor)
+  const pendencias = pendenciasDeAbertura(
+    setores.map((s) => ({ code: s.code, name: s.name, salas: s.environments.length, scheduled_on: s.scheduled_on || null,
+                          itens: conteudo.data ? estimativa(s) : 1 })),
+    membros,
+  );
 
   const escolhido = (code: string) => setores.some((s) => s.code === code);
   const alternarSetor = (t: TemplateSector, piloto = false) => {
@@ -124,6 +134,7 @@ export default function NovoCiclo() {
         return null;
       case 7:
         if (ativacao === "in_progress" && !membros.some((m) => m.role === "evaluator" || m.role === "coordinator")) return "Para abrir a coleta, inclua um avaliador ou um coordenador na equipe.";
+        if (ativacao === "in_progress" && pendencias.total > 0 && !cienteDasPendencias) return "Confira as pendências de abertura e marque que está ciente para abrir a coleta.";
         return null;
       default: return null;
     }
@@ -413,7 +424,19 @@ export default function NovoCiclo() {
                     onChange={(e) => mudarSetor(s.code, { scheduled_on: e.target.value })} />
                 </div>
               ))}
-              <p className="text-xs text-muted-foreground">Datas opcionais; ajudam a acompanhar o andamento por setor.</p>
+              <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed p-2">
+                <div className="space-y-1">
+                  <Label htmlFor="data-todos" className="text-xs">Mesma data para os setores sem data</Label>
+                  <Input id="data-todos" type="date" className="h-8 w-44" value={dataParaTodos} min={periodo.starts_on || undefined} max={periodo.ends_on || undefined}
+                    onChange={(e) => setDataParaTodos(e.target.value)} />
+                </div>
+                <Button type="button" size="sm" variant="outline" disabled={!dataParaTodos}
+                  onClick={() => setSetores((a) => a.map((s) => (s.scheduled_on ? s : { ...s, scheduled_on: dataParaTodos })))}>Aplicar</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Dê data a todos os setores: setor com data vencida e ainda não validado aparece como <strong>atrasado</strong> no ciclo.
+                {setores.some((s) => !s.scheduled_on) && ` Sem data: ${setores.filter((s) => !s.scheduled_on).length} setor(es).`}
+              </p>
             </div>
           )}
 
@@ -435,6 +458,24 @@ export default function NovoCiclo() {
                   ))}</tbody>
                 </table>
               </div>
+              {pendencias.total > 0 && (
+                <div role="alert" className="space-y-2 rounded-xl border border-amber-500/60 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+                  <p className="font-semibold">Pendências antes de abrir a coleta</p>
+                  <ul className="list-disc space-y-1 pl-5 text-xs">
+                    {pendencias.semItens.length > 0 && <li><strong>Sem itens de coleta ({pendencias.semItens.length}):</strong> {pendencias.semItens.join(", ")}. A coleta desses setores nasceria vazia: revise o setor e os ambientes.</li>}
+                    {pendencias.semGestor.length > 0 && <li><strong>Sem gestor ({pendencias.semGestor.length}):</strong> {pendencias.semGestor.join(", ")}. Sem gestor, ninguém valida o setor.</li>}
+                    {pendencias.semRevisor && <li><strong>Sem revisor técnico nem coordenador na equipe:</strong> ninguém aprova ou devolve os itens enviados.</li>}
+                    {pendencias.semSalas.length > 0 && <li><strong>Sem salas ({pendencias.semSalas.length}):</strong> {pendencias.semSalas.join(", ")}. As salas podem ser cadastradas durante a vistoria.</li>}
+                    {pendencias.semData.length > 0 && <li><strong>Sem data agendada ({pendencias.semData.length}):</strong> {pendencias.semData.join(", ")}.</li>}
+                  </ul>
+                  {ativacao === "in_progress" && (
+                    <label className="flex items-center gap-2 text-xs font-medium">
+                      <Checkbox checked={cienteDasPendencias} onCheckedChange={(v) => setCiente(v === true)} />
+                      Estou ciente das pendências e quero abrir a coleta assim mesmo
+                    </label>
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>Ao concluir</Label>
                 <RadioGroup value={ativacao} onValueChange={(v) => setAtivacao(v as Ativacao)} className="gap-2">

@@ -21,9 +21,10 @@ import { useAccess, useCurrentCycle, useCycleSectors, useDiagContext, usePeople 
 import { dataBR, riscoAberto } from "../lib/relatorios";
 import type { RascunhoAcao, RascunhoRisco } from "../lib/gestao";
 import type { Risk } from "../types";
+import { hojeLocal } from "../lib/andamento";
 
 const TODOS = "__todos__";
-const hojeISO = () => new Date().toISOString().slice(0, 10);
+const hojeISO = () => hojeLocal();
 
 export default function Riscos() {
   const { hospitalId, userId } = useDiagContext();
@@ -73,6 +74,8 @@ export default function Riscos() {
   const criarAcao = (r: Risk) => setAcao({
     risk_id: r.id, response_id: r.response_id, cycle_sector_id: r.cycle_sector_id, priority: r.priority,
     what: `Tratar: ${r.title}`.slice(0, 300), problem_cause: r.description ?? undefined, status: "not_started",
+    // o responsável e o prazo do risco já vêm preenchidos (editáveis no formulário)
+    who_user_id: r.owner_user_id, who_name: r.owner_user_id ? null : r.owner_name, due_date: r.due_date,
   });
 
   return (

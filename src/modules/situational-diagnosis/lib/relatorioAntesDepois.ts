@@ -11,7 +11,8 @@ export interface AcaoPdf {
   quanto: string | null; prioridade: string; situacao: string; progresso: number; eficacia: string | null;
   antes: FotoPdf[]; depois: FotoPdf[];
 }
-export interface RelatorioAntesDepois { titulo: string; subtitulo: string; acoes: AcaoPdf[] }
+/** `cobertura`: frase dizendo quantas ações do ciclo o relatório cobre (e o filtro usado), para não parecer completo sendo parcial. */
+export interface RelatorioAntesDepois { titulo: string; subtitulo: string; acoes: AcaoPdf[]; cobertura?: string }
 
 /** Junta as fotos em pares (antes[i] ↔ depois[i]); o lado que tiver menos fotos fica vazio. */
 export function parearFotos<T>(antes: T[], depois: T[]): [T | null, T | null][] {
@@ -89,6 +90,14 @@ export async function gerarPdfAntesDepois(r: RelatorioAntesDepois): Promise<JsPD
   };
 
   cabecalho();
+  if (r.cobertura) {
+    text(CINZA);
+    pdf.setFont("helvetica", "italic");
+    pdf.setFontSize(9);
+    const linhas = pdf.splitTextToSize(r.cobertura, LARG) as string[];
+    pdf.text(linhas, M, y);
+    y += linhas.length * 4.5 + 4;
+  }
   if (r.acoes.length === 0) {
     text(CINZA);
     pdf.setFontSize(10);

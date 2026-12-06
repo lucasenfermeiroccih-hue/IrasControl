@@ -10,9 +10,10 @@ import { cn } from "@/lib/utils";
 import { saveAction } from "../../api";
 import { listAiAnalyses, runAiAnalysis } from "../../api-estrutura";
 import { PriorityBadge } from "../Badges";
-import { useDiagContext } from "../../hooks/useDiagnosis";
-import { ENQUADRAMENTO, SITUACAO_NORMA, acaoDaSugestao } from "../../lib/ia";
+import { useDiagContext, useMetrics } from "../../hooks/useDiagnosis";
+import { ENQUADRAMENTO, SITUACAO_NORMA, acaoDaSugestao, prazoDaSugestao } from "../../lib/ia";
 import type { CycleSector } from "../../types";
+import { hojeLocal } from "../../lib/andamento";
 
 const msg = (e: unknown) => (e as Error)?.message ?? String(e);
 const quando = (d: string) => new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -33,6 +34,10 @@ export function AnaliseIA({ setor, podeAnalisar, podeCriarAcao }: { setor: Cycle
   const analises = useQuery({ queryKey: ["diag", "ia", setor.id], queryFn: () => listAiAnalyses(setor.id), enabled: podeAnalisar });
   const ultima = analises.data?.[0];
   const r = ultima?.result;
+  // a análise guarda quantos itens estavam respondidos; se o setor mudou desde então, ela está desatualizada
+  const metricas = useMetrics(setor.cycle_id);
+  const agora = metricas.data?.sectors.find((s) => s.id === setor.id);
+  const desatualizada = !!ultima && !!agora && (agora.answered !== ultima.answered_items || agora.total !== ultima.total_items);
 
   const analisar = async () => {
     setRodando(true);
@@ -51,7 +56,7 @@ export function AnaliseIA({ setor, podeAnalisar, podeCriarAcao }: { setor: Cycle
   const criarAcoes = async () => {
     if (!r || !ultima) return;
     setCriando(true);
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeLocal();
     let ok = 0;
     for (const i of [...escolhidas].sort((a, b) => a - b)) {
       const s = r.acoes_5w2h[i];
@@ -106,6 +111,12 @@ export function AnaliseIA({ setor, podeAnalisar, podeCriarAcao }: { setor: Cycle
                 {quando(ultima.created_at)} · {ultima.answered_items} de {ultima.total_items} itens respondidos
                 {r.fotos_analisadas ? ` · ${r.fotos_analisadas} fotos` : ""} · {ultima.model}
               </span>
+              {desatualizada && agora && (
+                <Badge variant="outline" className="border-amber-500 text-amber-700"
+                  title={`Hoje o setor tem ${agora.answered} de ${agora.total} itens respondidos. Rode a análise de novo para incluir as respostas novas.`}>
+                  Desatualizada: hoje {agora.answered} de {agora.total} respondidos
+                </Badge>
+              )}
             </div>
             <p>{r.resumo}</p>
 
@@ -177,7 +188,7 @@ export function AnaliseIA({ setor, podeAnalisar, podeCriarAcao }: { setor: Cycle
                               <span><strong className="text-foreground">Por quê:</strong> {a.why}{a.norma ? ` (${a.norma})` : ""}</span>
                               <span><strong className="text-foreground">Onde:</strong> {a.where || setor.name}</span>
                               <span><strong className="text-foreground">Quem:</strong> {a.who || "—"}</span>
-                              <span><strong className="text-foreground">Quando:</strong> em até {a.when_days} dias</span>
+                              <span><strong className="text-foreground">Quando:</strong> em até {prazoDaSugestao(a.when_days, a.priority)} dias</span>
                               <span><strong className="text-foreground">Como:</strong> {a.how}</span>
                               <span><strong className="text-foreground">Quanto:</strong> {a.how_much || "—"}</span>
                             </span>

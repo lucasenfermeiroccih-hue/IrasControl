@@ -29,3 +29,25 @@ export function errosRisco(r: RascunhoRisco): Record<string, string> {
   if (residuais > 0 && residuais < 3) e.residual = "Preencha os três valores do risco residual ou nenhum.";
   return e;
 }
+
+/**
+ * Efeito de um registro de andamento na ação (A11): o progresso informado vai
+ * para a ação (a barra lê `progress`); progresso > 0 tira a ação de "não
+ * iniciada"; concluir leva a "concluída". Mudar de "não iniciada" exige dono e
+ * prazo (restrição do banco) — sem eles, só o progresso muda e vem um aviso.
+ */
+export function novoEstadoDaAcao(a: Pick<ActionPlan, "status" | "progress" | "who_user_id" | "who_name" | "due_date">,
+                                 progresso: number | undefined, concluir: boolean) {
+  const temDonoEPrazo = (!!a.who_user_id || !!(a.who_name ?? "").trim()) && !!a.due_date;
+  let status = a.status;
+  let aviso: string | undefined;
+  if (concluir) {
+    if (temDonoEPrazo) status = "done";
+    else aviso = "Defina responsável e prazo em Editar para concluir a ação.";
+  } else if (progresso !== undefined && progresso > 0 && a.status === "not_started") {
+    if (temDonoEPrazo) status = "in_progress";
+    else aviso = "Defina responsável e prazo em Editar para a ação passar a \"em andamento\".";
+  }
+  const progress = progresso ?? a.progress;
+  return { status, progress, aviso, mudou: status !== a.status || progress !== a.progress };
+}

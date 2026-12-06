@@ -194,7 +194,8 @@ export default function SetorDetalhe() {
             <CardHeader className="pb-2"><CardTitle className="text-base">Fotos do setor</CardTitle></CardHeader>
             <CardContent>
               <GaleriaFotos hospitalId={setor.data.hospital_id} cycleId={cycleId} sectorId={sectorId} phase="setor" salas={salas}
-                podeEnviar={pode("diagnosis.evidence.upload") && ["in_progress", "technical_review", "sector_validation"].includes(ciclo.data?.status ?? "")} />
+                podeEnviar={pode("diagnosis.evidence.upload") && ["in_progress", "technical_review", "sector_validation"].includes(ciclo.data?.status ?? "")}
+                podeRevisar={pode("diagnosis.review") && !["closed", "archived"].includes(ciclo.data?.status ?? "")} />
             </CardContent>
           </Card>
 

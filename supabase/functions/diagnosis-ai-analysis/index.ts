@@ -72,6 +72,18 @@ type Rec = Record<string, unknown>;
 const obj = (v: unknown): Rec => (v && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {});
 const objs = (v: unknown, n: number): Rec[] => (Array.isArray(v) ? v.slice(0, n).map(obj) : []);
 
+/** Prazo máximo por prioridade (o mesmo que o prompt pede): P0 até 7 dias, P1 30, P2 90, P3 180. */
+const PRAZO_MAX: Record<string, number> = { P0: 7, P1: 30, P2: 90, P3: 180 };
+const prazo = (dias: unknown, prioridade: string) => {
+  const max = PRAZO_MAX[prioridade] ?? 90;
+  const n = Math.round(Number(dias));
+  return Math.max(1, Math.min(max, Number.isFinite(n) && n > 0 ? n : Math.min(30, max)));
+};
+
+/** Resposta sem nada aproveitável (JSON quebrado ou vazio): não é salva, para não esconder a última análise boa. */
+const vazia = (r: ReturnType<typeof sanear>) =>
+  !r.resumo && r.normas.length === 0 && r.lacunas_criticas.length === 0 && r.acoes_5w2h.length === 0 && r.recomendacoes.length === 0;
+
 function sanear(entrada: unknown) {
   const r = obj(entrada);
   const SIT = ["atende", "atende_parcialmente", "nao_atende", "sem_dados"] as const;
@@ -88,12 +100,15 @@ function sanear(entrada: unknown) {
     })).filter((x: { descricao: string }) => x.descricao),
     pontos_fortes: lista(r.pontos_fortes, 6),
     recomendacoes: lista(r.recomendacoes, 10, 400),
-    acoes_5w2h: objs(r.acoes_5w2h, 12).map((x) => ({
-      what: curto(x.what, 400), why: curto(x.why, 400), where: curto(x.where, 200), who: curto(x.who, 120),
-      when_days: Math.max(1, Math.min(365, Math.round(Number(x.when_days) || 30))), how: curto(x.how, 600),
-      how_much: curto(x.how_much, 120), priority: um(x.priority, PRI, "P2"), requisitos: lista(x.requisitos, 10, 20),
-      norma: curto(x.norma, 120),
-    })).filter((x: { what: string }) => x.what.length >= 3),
+    acoes_5w2h: objs(r.acoes_5w2h, 12).map((x) => {
+      const priority = um(x.priority, PRI, "P2");
+      return {
+        what: curto(x.what, 400), why: curto(x.why, 400), where: curto(x.where, 200), who: curto(x.who, 120),
+        when_days: prazo(x.when_days, priority), how: curto(x.how, 600),
+        how_much: curto(x.how_much, 120), priority, requisitos: lista(x.requisitos, 10, 20),
+        norma: curto(x.norma, 120),
+      };
+    }).filter((x: { what: string }) => x.what.length >= 3),
     limitacoes: curto(r.limitacoes, 800),
   };
 }
@@ -214,9 +229,14 @@ ${grupo(["NA"]).slice(0, 80).join("\n") || "nenhum"}`.slice(0, 60000);
     let parsed: unknown = {};
     try { parsed = JSON.parse(bruto); } catch {
       const m = String(bruto).match(/\{[\s\S]*\}/);
-      parsed = m ? JSON.parse(m[0]) : {};
+      try { parsed = m ? JSON.parse(m[0]) : {}; } catch { parsed = {}; }
     }
-    const resultado = { ...sanear(parsed), fotos_analisadas: imagens.length };
+    const limpo = sanear(parsed);
+    if (vazia(limpo)) {
+      console.error("IA: resposta vazia ou inválida", String(bruto).slice(0, 300));
+      return json({ error: "A IA devolveu uma resposta vazia ou inválida. Nada foi salvo e a última análise continua valendo. Tente de novo." }, 502);
+    }
+    const resultado = { ...limpo, fotos_analisadas: imagens.length };
 
     const { data: id, error } = await sb.rpc("diagnosis_save_ai_analysis", {
       p_cycle_sector: setorId, p_model: modelo, p_result: resultado,

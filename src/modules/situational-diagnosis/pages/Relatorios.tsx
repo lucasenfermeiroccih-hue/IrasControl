@@ -22,6 +22,7 @@ import {
   type DadosEntrega, type Documento, type Indicador, type FonteRelatorio, type TipoRelatorio,
 } from "../lib/relatorios";
 import { baixar, criarXlsx } from "../lib/xlsx";
+import { hojeLocal } from "../lib/andamento";
 
 const ENTREGA_VAZIA: DadosEntrega = { destinatario: "", responsavel: "", cargo: "", contexto: "" };
 /** Os dados da entrega ficam só neste navegador, por ciclo (conveniência; não vão para o banco). */
@@ -88,7 +89,7 @@ export default function Relatorios() {
       cycle: { code: cycle.code, name: cycle.name, status: cycle.status, starts_on: cycle.starts_on, ends_on: cycle.ends_on },
       metrics, risks, actions, sectors: setores.data ?? [], validacoes,
       referencias: reqs.map((q) => ({ code: q.code, reference: q.reference })),
-      hoje: new Date().toISOString().slice(0, 10), hospital: hospitalName, usuario: pessoas.nome(userId),
+      hoje: hojeLocal(), hospital: hospitalName, usuario: pessoas.nome(userId),
       geradoEm: new Date(), nome: pessoas.nome, limites, setorId: setorId || null,
     };
     if (tipo === "executivo") {

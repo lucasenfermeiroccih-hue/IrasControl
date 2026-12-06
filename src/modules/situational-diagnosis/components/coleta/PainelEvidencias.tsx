@@ -8,10 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
-  AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AvisoPrivacidadeFoto } from "../fotos/AvisoPrivacidadeFoto";
 import { EVIDENCE_MIME } from "../../constants";
 import { addLinkOrNote, signedUrl, updateEvidence, uploadEvidence } from "../../api";
 import type { Evidence, Response } from "../../types";
@@ -207,30 +204,7 @@ export function PainelEvidencias({ response, evidencias, maxMb, podeEnviar, onli
         </div>
       )}
 
-      <AlertDialog open={aviso} onOpenChange={setAviso}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-amber-500" />Antes de fotografar</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-2 text-sm">
-                <p>Fotografe só o ambiente, o equipamento ou o documento institucional. <strong>Não</strong> fotografe:</p>
-                <ul className="list-disc pl-5">
-                  <li>paciente ou acompanhante;</li>
-                  <li>pulseira de identificação;</li>
-                  <li>prontuário, etiqueta ou prescrição;</li>
-                  <li>tela de sistema clínico;</li>
-                  <li>qualquer nome, rosto ou identificador.</li>
-                </ul>
-                <p>Se aparecer algo assim, exclua a foto na hora e tire outra.</p>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-11">Cancelar</AlertDialogCancel>
-            <AlertDialogAction className="h-11" onClick={() => fotoRef.current?.click()}>Entendi, abrir a câmera</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <AvisoPrivacidadeFoto aberto={aviso} onAberto={setAviso} onConfirmar={() => fotoRef.current?.click()} />
     </div>
   );
 }
