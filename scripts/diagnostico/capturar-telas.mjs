@@ -353,7 +353,10 @@ const telas = [
   { nome: "02c-fotos-e-salas", url: `/diagnostico-situacional/ciclos/${C}/setores/${cycleSectors[0].id}`, tam: "desktop", janela: true,
     acao: (pg) => pg.getByText("Salas (6)").scrollIntoViewIfNeeded() },
   { nome: "10-salas-na-coleta-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
-    acao: (pg) => pg.getByRole("button", { name: "Cadastrar sala" }).click() },
+    acao: async (pg) => { await pg.getByRole("button", { name: /^Parte atual/ }).click(); await pg.getByRole("button", { name: "Cadastrar sala" }).click(); } },
+  { nome: "17-roteiro-lista-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
+    acao: async (pg) => { await pg.getByRole("tab", { name: /DML central/ }).click(); await pg.waitForTimeout(400);
+      await pg.getByRole("button", { name: /^Parte atual/ }).click(); } },
   { nome: "12-roteiro-por-sala-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
     acao: (pg) => pg.getByRole("tab", { name: /DML central/ }).click() },
   { nome: "12b-fim-da-sala-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[2].id}`, tam: "mobile",
