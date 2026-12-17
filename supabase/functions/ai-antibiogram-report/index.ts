@@ -3,7 +3,7 @@
 // Suporta chamada manual (com JWT do usuário) e chamada agendada (com SUPABASE_SERVICE_ROLE_KEY + hospital_id).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { materiaisDoExame } from "../_shared/materialBiologico.ts";
+import { materiaisDoExame, organismosDoExame } from "../_shared/materialBiologico.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -175,8 +175,10 @@ Deno.serve(async (req) => {
     const sectorProfileMap: Record<string, SpData> = {};
 
     for (const ex of exams) {
-      const org = ex.organism || "Desconhecido";
-      orgCounts[org] = (orgCounts[org] || 0) + 1;
+      // Um registro pode ter mais de um microrganismo ("ESBL | ERC"): conta cada um
+      const orgs = organismosDoExame(ex.organism);
+      const org = orgs.join(", ");
+      for (const o of orgs) orgCounts[o] = (orgCounts[o] || 0) + 1;
       const notes = ex.notes || "";
       const m = notes.match(/Setor:\s*([^|]+)/);
       const sector: string = (ex as any).sector || (m ? m[1].trim() : "") || (ex.patient_id ? sectorMap[ex.patient_id] : "") || "Não informado";
@@ -191,10 +193,10 @@ Deno.serve(async (req) => {
       for (const material of materiaisDoExame((ex as any).sample_material || ex.sample_type)) {
         sp.culturasPorMaterial[material] = (sp.culturasPorMaterial[material] || 0) + 1;
         if (!sp.materialOrg[material]) sp.materialOrg[material] = {};
-        sp.materialOrg[material][org] = (sp.materialOrg[material][org] || 0) + 1;
+        for (const o of orgs) sp.materialOrg[material][o] = (sp.materialOrg[material][o] || 0) + 1;
       }
       sp.exames++;
-      sp.organismos[org] = (sp.organismos[org] || 0) + 1;
+      for (const o of orgs) sp.organismos[o] = (sp.organismos[o] || 0) + 1;
       const month = (ex.collection_date || "").slice(0, 7);
       if (month) {
         if (!monthly[month]) monthly[month] = { total: 0, R: 0 };

@@ -92,3 +92,16 @@ export function ordenarMateriais(lista: string[]): string[] {
   };
   return [...lista].sort((a, b) => idx(a) - idx(b) || a.localeCompare(b, "pt-BR"));
 }
+
+export const ORGANISMO_DESCONHECIDO = "Desconhecido";
+
+/**
+ * Lista de microrganismos de um exame. O Mapeamento de Precaução grava vários
+ * num registro só ("ESBL | ERC"); aqui cada um vira um item, sem repetir.
+ * Nunca devolve lista vazia.
+ */
+export function organismosDoExame(raw: string | null | undefined): string[] {
+  const partes = (raw ?? "").split("|").map(p => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const unicos = [...new Set(partes)];
+  return unicos.length ? unicos : [ORGANISMO_DESCONHECIDO];
+}

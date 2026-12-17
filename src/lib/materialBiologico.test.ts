@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { categorizarMaterial, materiaisDoExame, ordenarMateriais, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
+import { categorizarMaterial, materiaisDoExame, ordenarMateriais, organismosDoExame, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
 
 describe("categorizarMaterial", () => {
   const casos: [string, string][] = [
@@ -96,5 +96,24 @@ describe("cópia para as edge functions", () => {
     const app = fs.readFileSync(path.join(raiz, "src/lib/materialBiologico.ts"), "utf8");
     const edge = fs.readFileSync(path.join(raiz, "supabase/functions/_shared/materialBiologico.ts"), "utf8");
     expect(edge.split("\n").slice(3).join("\n")).toBe(app);
+  });
+});
+
+describe("organismosDoExame", () => {
+  it("separa microrganismos gravados juntos", () => {
+    expect(organismosDoExame("ESBL | ERC")).toEqual(["ESBL", "ERC"]);
+  });
+  it("tira repetidos e espaços", () => {
+    expect(organismosDoExame(" KPC |KPC|  VRE ")).toEqual(["KPC", "VRE"]);
+  });
+  it("mantém um microrganismo só", () => {
+    expect(organismosDoExame("Klebsiella pneumoniae")).toEqual(["Klebsiella pneumoniae"]);
+  });
+  it("mantém 'Outros: X' como está", () => {
+    expect(organismosDoExame("ESBL | Outros: Candida auris")).toEqual(["ESBL", "Outros: Candida auris"]);
+  });
+  it("vazio vira Desconhecido", () => {
+    expect(organismosDoExame(null)).toEqual(["Desconhecido"]);
+    expect(organismosDoExame(" | ")).toEqual(["Desconhecido"]);
   });
 });
