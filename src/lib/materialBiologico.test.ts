@@ -1,0 +1,100 @@
+import { describe, it, expect } from "vitest";
+import { categorizarMaterial, materiaisDoExame, ordenarMateriais, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
+
+describe("categorizarMaterial", () => {
+  const casos: [string, string][] = [
+    ["Swab, retal", "Swab retal"],
+    ["Swab Retal", "Swab retal"],
+    ["Swab retal", "Swab retal"],
+    ["Swab, nasal", "Swab nasal"],
+    ["Swab Nasal", "Swab nasal"],
+    ["Swab, vaginal", "Swab vaginal"],
+    ["Swab de Lesão", "Swab de lesão"],
+    ["Swab", "Swab (outros)"],
+    ["Hemocultura", "Sangue (hemocultura)"],
+    ["Hemocultura/Sangue total", "Sangue (hemocultura)"],
+    ["Hemocultura/Sangue fetal", "Sangue (hemocultura)"],
+    ["Sangue", "Sangue (hemocultura)"],
+    ["Sangue Arterial", "Sangue (hemocultura)"],
+    ["Urina Jato médio", "Urina (urocultura)"],
+    ["Urina Não-especificada", "Urina (urocultura)"],
+    ["Urocultura", "Urina (urocultura)"],
+    ["LCR", "Líquor (LCR)"],
+    ["Fluido / Líquido cefalorraquidiano (líquor)", "Líquor (LCR)"],
+    ["Secreção Traqueal", "Secreção traqueal"],
+    ["Cultura de secreção traqueal", "Secreção traqueal"],
+    ["Aspirado / traqueal", "Secreção traqueal"],
+    ["Aspirado / transtraqueal", "Secreção traqueal"],
+    ["Lavado Broncoalveolar", "Lavado broncoalveolar / brônquico"],
+    ["Lavado brônquico", "Lavado broncoalveolar / brônquico"],
+    ["Escarro", "Escarro / secreção pulmonar"],
+    ["Secreção pulmonar", "Escarro / secreção pulmonar"],
+    ["Fluido/Líquido respiratório", "Escarro / secreção pulmonar"],
+    ["Tecido/Biópsia Pulmonar", "Tecido / biópsia / fragmento"],
+    ["Tecido/Biópsia Osso", "Tecido / biópsia / fragmento"],
+    ["Tecido/Biópsia tecidos moles / Biópsia / Tecidos moles", "Tecido / biópsia / fragmento"],
+    ["Outros: FRAGMENTO OSSEO", "Tecido / biópsia / fragmento"],
+    ["Outros: FRAG OSSEO", "Tecido / biópsia / fragmento"],
+    ["Abcesso", "Abscesso"],
+    ["Abscesso/ Pele/Partes Moles", "Abscesso"],
+    ["Abscesso/ Ferida/ferimento", "Abscesso"],
+    ["Outros: ABCESSO BOLSA ESCROTAL", "Abscesso"],
+    ["Ponta de Cateter", "Ponta de cateter"],
+    ["Ponta de Cateter/ Não especificado", "Ponta de cateter"],
+    ["Cultura de ferida operatória", "Ferida / ferida operatória"],
+    ["Outros: SEC FERIDA ", "Ferida / ferida operatória"],
+    ["Outros: SECREÇÃO DE FERIDA OPERATORIA", "Ferida / ferida operatória"],
+    ["Outros: PARTES MOLES", "Pele e partes moles"],
+    ["Outros: PARTES MKOLES", "Pele e partes moles"],
+    ["Outros: SECREÇÃO PARTES MOLES", "Pele e partes moles"],
+    ["Líquidos", "Líquidos (pleural, abdominal, articular)"],
+    ["Fluido/Líquido Abdômen", "Líquidos (pleural, abdominal, articular)"],
+    ["Fluido/Líquido pleural (toracocentese)", "Líquidos (pleural, abdominal, articular)"],
+    ["Fluido / Líquido articulação", "Líquidos (pleural, abdominal, articular)"],
+    ["Lavado peritoneal", "Líquidos (pleural, abdominal, articular)"],
+    ["Secreção, não especificada", "Secreção (outras)"],
+    ["Secreção ouvido", "Secreção (outras)"],
+    ["Outros: SECREÇÃO PURULENTA", "Secreção (outras)"],
+    ["Aspirado/ Não especificado", "Outros"],
+    ["Lavado, não especificado", "Outros"],
+    ["Outro", "Outros"],
+    ["Outros", "Outros"],
+    ["Não especificada", MATERIAL_NAO_INFORMADO],
+    ["", MATERIAL_NAO_INFORMADO],
+  ];
+  it.each(casos)("%s → %s", (entrada, esperado) => {
+    expect(categorizarMaterial(entrada)).toBe(esperado);
+  });
+});
+
+describe("materiaisDoExame", () => {
+  it("separa materiais gravados juntos", () => {
+    expect(materiaisDoExame("Swab Retal | Hemocultura")).toEqual(["Swab retal", "Sangue (hemocultura)"]);
+    expect(materiaisDoExame("Swab Retal | LCR")).toEqual(["Swab retal", "Líquor (LCR)"]);
+    expect(materiaisDoExame("Swab Retal | Líquidos")).toEqual(["Swab retal", "Líquidos (pleural, abdominal, articular)"]);
+  });
+  it("não repete a mesma categoria", () => {
+    expect(materiaisDoExame("Hemocultura | Sangue")).toEqual(["Sangue (hemocultura)"]);
+  });
+  it("nunca devolve lista vazia", () => {
+    expect(materiaisDoExame(null)).toEqual([MATERIAL_NAO_INFORMADO]);
+    expect(materiaisDoExame(" | ")).toEqual([MATERIAL_NAO_INFORMADO]);
+  });
+});
+
+describe("ordenarMateriais", () => {
+  it("segue a ordem das categorias", () => {
+    expect(ordenarMateriais(["Sangue (hemocultura)", "Swab retal", "Outros"])).toEqual(["Swab retal", "Sangue (hemocultura)", "Outros"]);
+  });
+});
+
+describe("cópia para as edge functions", () => {
+  it("é igual ao arquivo do app", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const raiz = path.resolve(__dirname, "../..");
+    const app = fs.readFileSync(path.join(raiz, "src/lib/materialBiologico.ts"), "utf8");
+    const edge = fs.readFileSync(path.join(raiz, "supabase/functions/_shared/materialBiologico.ts"), "utf8");
+    expect(edge.split("\n").slice(3).join("\n")).toBe(app);
+  });
+});

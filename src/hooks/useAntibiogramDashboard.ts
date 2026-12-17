@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { emParalelo, fetchAllRows } from "@/lib/fetchAllRows";
 import { useHospitalContext } from "./useHospitalContext";
+import { materiaisDoExame } from "@/lib/materialBiologico";
 
 export interface AntibiogramDashRecord {
   id: string;
@@ -10,7 +11,10 @@ export interface AntibiogramDashRecord {
   sector: string;
   patientId: string;
   organism: string;
+  /** Material(is) já normalizado(s), em texto para exibição ("Swab retal, Sangue (hemocultura)"). */
   site: string;
+  /** Categorias de material deste exame, uma por material. Use esta lista em filtros e contagens. */
+  sites: string[];
   results: { antibiotic: string; method: string; value: string; sir: "S" | "I" | "R" }[];
   detectedPhenotypes: string[];
   mdr: boolean;
@@ -123,6 +127,8 @@ export function useAntibiogramDashboard() {
         }
         if (!sector) sector = "Não informado";
 
+        const sites = materiaisDoExame(lab.sample_material || lab.sample_type);
+
         const detectedPhenotypes = detectPhenotypes(organism, results);
         const notes = lab.notes || "";
         const mdrFromNotes = /MDR:\s*(sim|true)/i.test(notes);
@@ -135,7 +141,8 @@ export function useAntibiogramDashboard() {
           sector,
           patientId: lab.patient_id || "",
           organism,
-          site: lab.sample_material || lab.sample_type || "Não informado",
+          site: sites.join(", "),
+          sites,
           results,
           detectedPhenotypes,
           mdr,

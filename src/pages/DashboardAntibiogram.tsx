@@ -29,6 +29,7 @@ import {
   Sparkles, Bot, Loader2, Download, RefreshCw, CalendarIcon, X, ChevronDown, FlaskConical,
 } from "lucide-react";
 import { useAntibiogramDashboard, type AntibiogramDashRecord } from "@/hooks/useAntibiogramDashboard";
+import { ordenarMateriais } from "@/lib/materialBiologico";
 import { supabase } from "@/integrations/supabase/client";
 import MicrobiologicalReport, { type ReportSummary, type SectorProfile, type BacteriaSensitivity } from "@/components/MicrobiologicalReport";
 import DashboardAnalysisTabs, { AnalysisConfig } from "@/components/DashboardAnalysisTabs";
@@ -100,12 +101,12 @@ export default function DashboardAntibiogram() {
   const setMeta = (k: string, v: number | undefined) => setMetas(prev => ({ ...prev, [k]: v }));
 
   const setores = useMemo(() => [...new Set(allData.map(d => d.sector))].sort(), [allData]);
-  const sites = useMemo(() => [...new Set(allData.map(d => d.site))].sort(), [allData]);
+  const sites = useMemo(() => ordenarMateriais([...new Set(allData.flatMap(d => d.sites))]), [allData]);
   const organismos = useMemo(() => [...new Set(allData.map(d => d.organism))].sort(), [allData]);
 
   const filtered = useMemo(() => allData.filter(d =>
     (filtroSetor.length === 0 || filtroSetor.includes(d.sector)) &&
-    (filtroSite.length === 0 || filtroSite.includes(d.site)) &&
+    (filtroSite.length === 0 || d.sites.some(s => filtroSite.includes(s))) &&
     (filtroOrg.length === 0 || filtroOrg.includes(d.organism)) &&
     (filtroMes.length === 0 || filtroMes.includes(d.collectionDate?.substring(5, 7) || "")) &&
     (filtroAno.length === 0 || filtroAno.includes(d.collectionDate?.substring(0, 4) || ""))
@@ -118,7 +119,7 @@ export default function DashboardAntibiogram() {
     (dlgMes.length === 0 || dlgMes.includes(d.collectionDate?.substring(5, 7) || "")) &&
     (dlgAno.length === 0 || dlgAno.includes(d.collectionDate?.substring(0, 4) || "")) &&
     (dlgSetor.length === 0 || dlgSetor.includes(d.sector)) &&
-    (dlgSite.length === 0 || dlgSite.includes(d.site)) &&
+    (dlgSite.length === 0 || d.sites.some(s => dlgSite.includes(s))) &&
     (dlgOrg.length === 0 || dlgOrg.includes(d.organism))
   ), [allData, dlgMes, dlgAno, dlgSetor, dlgSite, dlgOrg]);
   const dlgSetoresUniq = useMemo(() => [...new Set(dlgFiltered.map(d => d.sector).filter(Boolean))].length, [dlgFiltered]);
@@ -248,12 +249,13 @@ export default function DashboardAntibiogram() {
 
   const culturasPorMaterial = useMemo(() => {
     const map: Record<string, number> = {};
-    filtered.forEach(d => { map[d.site] = (map[d.site] || 0) + 1; });
+    filtered.forEach(d => d.sites.forEach(s => { map[s] = (map[s] || 0) + 1; }));
     return Object.entries(map).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, value }));
   }, [filtered]);
 
   // ── Limite top 20 + expandir para os gráficos/tabelas que crescem sem limite ──
   const materialTopN = useTopN(culturasPorMaterial, 20);
+  const examesMultiMaterial = useMemo(() => filtered.filter(d => d.sites.length > 1).length, [filtered]);
   const sectorTopN = useTopN(sectorData, 20);
   const sirTopN = useTopN(sirByAntibiotic, 20);
 
@@ -296,6 +298,7 @@ export default function DashboardAntibiogram() {
   // Per-sector profiles for CCIH report
   const sectorProfiles = useMemo((): SectorProfile[] => {
     type SpData = {
+      exames: number;
       culturasPorMaterial: Record<string, number>;
       organismos: Record<string, number>;
       materialOrg: Record<string, Record<string, number>>;
@@ -305,13 +308,16 @@ export default function DashboardAntibiogram() {
     const map: Record<string, SpData> = {};
     for (const d of filtered) {
       if (!map[d.sector]) map[d.sector] = {
-        culturasPorMaterial: {}, organismos: {}, materialOrg: {}, bacteriaSensitivity: {}, mrsa: 0, vre: 0, kpc: 0, esbl: 0,
+        exames: 0, culturasPorMaterial: {}, organismos: {}, materialOrg: {}, bacteriaSensitivity: {}, mrsa: 0, vre: 0, kpc: 0, esbl: 0,
       };
       const sp = map[d.sector];
-      sp.culturasPorMaterial[d.site] = (sp.culturasPorMaterial[d.site] || 0) + 1;
+      sp.exames++;
+      for (const s of d.sites) {
+        sp.culturasPorMaterial[s] = (sp.culturasPorMaterial[s] || 0) + 1;
+        if (!sp.materialOrg[s]) sp.materialOrg[s] = {};
+        sp.materialOrg[s][d.organism] = (sp.materialOrg[s][d.organism] || 0) + 1;
+      }
       sp.organismos[d.organism] = (sp.organismos[d.organism] || 0) + 1;
-      if (!sp.materialOrg[d.site]) sp.materialOrg[d.site] = {};
-      sp.materialOrg[d.site][d.organism] = (sp.materialOrg[d.site][d.organism] || 0) + 1;
       if (d.detectedPhenotypes.includes("MRSA")) sp.mrsa++;
       if (d.detectedPhenotypes.includes("VRE")) sp.vre++;
       if (d.detectedPhenotypes.includes("KPC")) sp.kpc++;
@@ -324,11 +330,11 @@ export default function DashboardAntibiogram() {
     }
     return Object.entries(map)
       .sort((a, b) => {
-        const tot = (sp: SpData) => Object.values(sp.culturasPorMaterial).reduce((s, v) => s + v, 0);
-        return tot(b[1]) - tot(a[1]);
+        return b[1].exames - a[1].exames;
       })
       .map(([setor, sp]) => {
-        const totalCulturas = Object.values(sp.culturasPorMaterial).reduce((s, v) => s + v, 0);
+        // Conta exames, não materiais: um exame com dois materiais é uma cultura só
+        const totalCulturas = sp.exames;
         const prevalenciaPorMaterial: { material: string; organismo: string; count: number }[] = [];
         for (const [mat, orgMap] of Object.entries(sp.materialOrg)) {
           const topOrgs = Object.entries(orgMap).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -1086,6 +1092,7 @@ export default function DashboardAntibiogram() {
                     </CardTitle>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Distribuição dos {totalExams} exames por tipo de amostra
+                      {examesMultiMaterial > 0 && ` · ${examesMultiMaterial} exame(s) com mais de um material entram em cada material`}
                       {!materialTopN.expanded && materialTopN.hiddenCount > 0 && ` · exibindo top ${materialTopN.limit} de ${materialTopN.total}`}
                     </p>
                   </div>
@@ -1873,7 +1880,7 @@ function SensibilidadePorOrganismo({ data }: { data: AntibiogramDashRecord[] }) 
   const allOrganisms = useMemo(() => [...new Set(data.map(d => d.organism))].sort(), [data]);
   const allAntibiotics = useMemo(() => [...new Set(data.flatMap(d => d.results.map(r => r.antibiotic)))].filter(Boolean).sort(), [data]);
   const allSetores = useMemo(() => [...new Set(data.map(d => d.sector))].filter(Boolean).sort(), [data]);
-  const allSites = useMemo(() => [...new Set(data.map(d => d.site))].filter(Boolean).sort(), [data]);
+  const allSites = useMemo(() => ordenarMateriais([...new Set(data.flatMap(d => d.sites))].filter(Boolean)), [data]);
   const allAnos = useMemo(() => [...new Set(data.map(d => d.collectionDate?.substring(0, 4)).filter(Boolean))].sort().reverse() as string[], [data]);
   const mesOptions = [
     { value: "01", label: "Janeiro" }, { value: "02", label: "Fevereiro" },
@@ -1894,7 +1901,7 @@ function SensibilidadePorOrganismo({ data }: { data: AntibiogramDashRecord[] }) 
   const dataFiltered = useMemo(() =>
     data.filter(d => {
       if (selectedSetores.length > 0 && !selectedSetores.includes(d.sector)) return false;
-      if (selectedSites.length > 0 && !selectedSites.includes(d.site)) return false;
+      if (selectedSites.length > 0 && !d.sites.some(s => selectedSites.includes(s))) return false;
       if (selectedAnos.length > 0 && !selectedAnos.includes(d.collectionDate?.substring(0, 4) ?? "")) return false;
       if (selectedMeses.length > 0 && !selectedMeses.includes(d.collectionDate?.substring(5, 7) ?? "")) return false;
       if (dateFrom || dateTo) {
@@ -2472,13 +2479,13 @@ function DetailedTable({ data }: { data: AntibiogramDashRecord[] }) {
   const [tSir, setTSir] = useState("all");
 
   const setores = useMemo(() => [...new Set(data.map(d => d.sector))].sort(), [data]);
-  const sites = useMemo(() => [...new Set(data.map(d => d.site))].sort(), [data]);
+  const sites = useMemo(() => ordenarMateriais([...new Set(data.flatMap(d => d.sites))]), [data]);
   const organismos = useMemo(() => [...new Set(data.map(d => d.organism))].sort(), [data]);
 
   const tableData = useMemo(() => {
     return data.filter(d => {
       if (tSetor !== "all" && d.sector !== tSetor) return false;
-      if (tSite !== "all" && d.site !== tSite) return false;
+      if (tSite !== "all" && !d.sites.includes(tSite)) return false;
       if (tOrg !== "all" && d.organism !== tOrg) return false;
       if (tSir !== "all") {
         const dominant = d.results.reduce((acc, r) => { acc[r.sir] = (acc[r.sir] || 0) + 1; return acc; }, {} as Record<string, number>);
