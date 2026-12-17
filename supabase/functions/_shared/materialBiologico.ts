@@ -95,10 +95,92 @@ export function ordenarMateriais(lista: string[]): string[] {
 
 export const ORGANISMO_DESCONHECIDO = "Desconhecido";
 
+/** Siglas de fenótipo gravadas curtas → nome usado no cadastro (src/data/microorganisms.ts). */
+const FENOTIPO_NOME_COMPLETO: Record<string, string> = {
+  ERC: "ERC / KPC (Enterobactéria resistente a carbapenêmicos)",
+  "ERC / KPC": "ERC / KPC (Enterobactéria resistente a carbapenêmicos)",
+  ESBL: "ESBL (Beta-lactamase de espectro estendido)",
+  MRSA: "MRSA (Staphylococcus aureus resistente à meticilina)",
+  VRE: "VRE (Enterococcus resistente à vancomicina)",
+};
+
+/** Siglas que ficam em maiúsculas dentro de um nome. */
+const SIGLAS = new Set(["ERC", "ESBL", "KPC", "MRSA", "VRE", "CRAB", "CRPA", "CRE", "MDR", "MBL", "EC", "KP", "BK", "HIV", "HPV"]);
+
+/**
+ * Erros de digitação conhecidos (chave já em caixa padrão, em minúsculas) → nome certo.
+ * Só entram aqui correções de grafia do mesmo microrganismo. Troca de gênero
+ * (ex.: "Staphylococcus agalactiae") fica como está até a CCIH decidir.
+ */
+const GRAFIA_CORRETA: Record<string, string> = {
+  "aerococcus veridans": "Aerococcus viridans",
+  "candida ciferii": "Candida ciferrii",
+  "candida guillermondii": "Candida guilliermondii",
+  "cndida guilliermondii": "Candida guilliermondii",
+  "corynebacterim coyleae": "Corynebacterium coyleae",
+  "corynebacterium aurimocosum": "Corynebacterium aurimucosum",
+  "crypto laurentii": "Cryptococcus laurentii",
+  "crytococcus laurentii": "Cryptococcus laurentii",
+  "enterobacter cloacea complexo": "Enterobacter cloacae complexo",
+  "enterococcus gallinarium": "Enterococcus gallinarum",
+  "klebsiella aerogens": "Klebsiella aerogenes",
+  "klebsiella azaenal": "Klebsiella ozaenae",
+  "mummaliicoccus sciuri": "Mammaliicoccus sciuri",
+  "pseudiglutamicibacter cumminsii": "Pseudoglutamicibacter cumminsii",
+  "pseudomonas putidas": "Pseudomonas putida",
+  "satphylococcus capitis": "Staphylococcus capitis",
+  "staphlococcus capitis": "Staphylococcus capitis",
+  "staphylo capitis": "Staphylococcus capitis",
+  "staphylocccus capitis": "Staphylococcus capitis",
+  "staohylococcus arlettae": "Staphylococcus arlettae",
+  "staphylococcus coprae": "Staphylococcus caprae",
+  "staphylococcus çugdunensis": "Staphylococcus lugdunensis",
+  "staphylococcus legdunensis": "Staphylococcus lugdunensis",
+  "staphylococcus lugduensis": "Staphylococcus lugdunensis",
+  "staphylococcus lugdunesis": "Staphylococcus lugdunensis",
+  "staphylococcus homimis": "Staphylococcus hominis",
+  "sthaphylococcus hominis": "Staphylococcus hominis",
+  "staphylococcus sapropryticus": "Staphylococcus saprophyticus",
+  "staphylococcus urealyticus": "Staphylococcus ureilyticus",
+  "staphylococcus ureilytivus": "Staphylococcus ureilyticus",
+  "staphylococcus urelyticus": "Staphylococcus ureilyticus",
+  "stphylococcus ureilyticus": "Staphylococcus ureilyticus",
+  "streptococcus salivarios": "Streptococcus salivarius",
+  "trichosporum asahii": "Trichosporon asahii",
+};
+
+function caixaDeEspecie(trecho: string): string {
+  const palavras = trecho.split(" ");
+  return palavras
+    .map((w, i) => {
+      if (w.split("-").every(p => SIGLAS.has(p.toUpperCase())) && w === w.toUpperCase()) return w;
+      const baixo = w.toLowerCase();
+      if (/^s[sp]p\.?$/.test(baixo)) return i === palavras.length - 1 ? "spp." : "subsp.";
+      return i === 0 ? baixo.charAt(0).toUpperCase() + baixo.slice(1) : baixo;
+    })
+    .join(" ");
+}
+
+/**
+ * Nome padrão de UM microrganismo: tira o prefixo "Outros:", troca a sigla
+ * curta de fenótipo pelo nome do cadastro ("ERC" → "ERC / KPC (...)"), põe na
+ * caixa de espécie ("STAPHYLOCOCCUS CAPITIS" → "Staphylococcus capitis") e
+ * corrige erros de digitação conhecidos.
+ */
+export function nomePadraoOrganismo(raw: string): string {
+  let t = raw.replace(/\s+/g, " ").trim();
+  t = t.replace(/^outros\s*:\s*/i, "").trim() || t;
+  const sigla = t.toUpperCase();
+  if (FENOTIPO_NOME_COMPLETO[sigla]) return FENOTIPO_NOME_COMPLETO[sigla];
+  if (t.includes("(")) return t;
+  const padrao = t.split(/\s\/\s/).map(caixaDeEspecie).join(" / ");
+  return GRAFIA_CORRETA[padrao.toLowerCase()] ?? padrao;
+}
+
 /**
  * Lista de microrganismos de um exame. O Mapeamento de Precaução grava vários
- * num registro só ("ESBL | ERC"); aqui cada um vira um item, sem repetir.
- * Nunca devolve lista vazia.
+ * num registro só ("ESBL | ERC"); aqui cada um vira um item com nome padrão,
+ * sem repetir. Nunca devolve lista vazia.
  */
 export function organismosDoExame(raw: string | null | undefined): string[] {
   // Separadores usados para gravar mais de um microrganismo no mesmo exame:
@@ -107,7 +189,8 @@ export function organismosDoExame(raw: string | null | undefined): string[] {
   const partes = (raw ?? "")
     .split(/\||\s\+\s|,\s|\sE\s/)
     .map(p => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(nomePadraoOrganismo);
   const unicos = [...new Set(partes)];
   return unicos.length ? unicos : [ORGANISMO_DESCONHECIDO];
 }
