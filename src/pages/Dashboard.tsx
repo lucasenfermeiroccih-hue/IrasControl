@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { parseCivilDate } from "@/lib/ctiIndicators";
+import { materiaisDoExame, organismosDoExame, ordenarMateriais, nomePadraoSetor } from "@/lib/materialBiologico";
 import {
   Users, AlertTriangle, ShieldAlert, CheckCircle, Activity,
   TrendingUp, TrendingDown, Bot, ArrowRight, Loader2, Download,
@@ -104,6 +105,8 @@ export default function Dashboard() {
   const [alerts, setAlerts] = useState<any[]>([]);
   const [labResults, setLabResults] = useState<any[]>([]);
   const [precautions, setPrecautions] = useState<any[]>([]);
+  // Nomes de setor como estão gravados no banco, por nome padrão (para a consulta de auditorias)
+  const [sectorVariants, setSectorVariants] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -141,13 +144,28 @@ export default function Dashboard() {
         if (cancelled) return;
         if (summary.error) throw summary.error;
         const sum = (summary.data || {}) as { audits?: AuditSummaryRow[]; items?: AuditItemSummaryRow[] };
-        setPatients(pts);
+        // O mesmo setor aparece com nomes diferentes; filtros e gráficos usam o nome padrão
+        const variants: Record<string, Set<string>> = {};
+        const setorPadrao = (raw: string | null) => {
+          if (!raw || !raw.trim()) return raw;
+          const nome = nomePadraoSetor(raw);
+          (variants[nome] ??= new Set()).add(raw);
+          return nome;
+        };
+        setPatients(pts.map((p: any) => ({ ...p, sector: setorPadrao(p.sector) })));
         setCases(cs);
         setAlerts(als);
-        setLabResults(labs);
+        // Um exame pode ter vários microrganismos e materiais gravados juntos
+        // ("ESBL | ERC", "Swab Retal | Hemocultura"); filtros e contagens usam a lista
+        setLabResults(labs.map((r: any) => ({
+          ...r,
+          organisms: r.organism ? organismosDoExame(r.organism) : [],
+          materials: r.sample_material ? materiaisDoExame(r.sample_material) : [],
+        })));
         setPrecautions(precs);
-        setAudits(sum.audits || []);
-        setAuditItems(sum.items || []);
+        setAudits((sum.audits || []).map(a => ({ ...a, sector: setorPadrao(a.sector) })));
+        setAuditItems((sum.items || []).map(a => ({ ...a, sector: setorPadrao(a.sector) })));
+        setSectorVariants(Object.fromEntries(Object.entries(variants).map(([k, v]) => [k, [...v]])));
       } catch (err) {
         console.error("Erro ao carregar o Dashboard:", err);
         if (!cancelled) toast.error("Erro ao carregar alguns dados do Dashboard. Tente recarregar a página.");
@@ -167,14 +185,14 @@ export default function Dashboard() {
       let q = supabase.from("audits")
         .select("id, audit_type, sector, audit_date, compliance_rate")
         .eq("hospital_id", hospitalId);
-      if (setor.length > 0) q = q.in("sector", setor);
+      if (setor.length > 0) q = q.in("sector", setor.flatMap(s => sectorVariants[s] ?? [s]));
       const ranges = dateRangesFor(mes, ano);
       if (ranges) q = q.or(ranges.map(([a, b]) => `and(audit_date.gte.${a},audit_date.lt.${b})`).join(","));
       const { data } = await q.order("audit_date", { ascending: false }).limit(5);
       if (!cancelled) setRecentAudits((data || []) as RecentAudit[]);
     })();
     return () => { cancelled = true; };
-  }, [hospitalId, mes, ano, setor]);
+  }, [hospitalId, mes, ano, setor, sectorVariants]);
 
   // Map paciente -> sector para casos/labs que não têm sector próprio
   const patientSectorMap = useMemo(() => {
@@ -198,11 +216,11 @@ export default function Dashboard() {
 
   // Listas únicas para selects
   const organismOptions = useMemo(
-    () => Array.from(new Set(labResults.map(r => r.organism).filter(Boolean))).sort(),
+    () => Array.from(new Set<string>(labResults.flatMap(r => r.organisms))).sort((a, b) => a.localeCompare(b, "pt-BR")),
     [labResults]
   );
   const materialOptions = useMemo(
-    () => Array.from(new Set(labResults.map(r => r.sample_material).filter(Boolean))).sort(),
+    () => ordenarMateriais(Array.from(new Set<string>(labResults.flatMap(r => r.materials)))),
     [labResults]
   );
   const precaucaoOptions = useMemo(
@@ -261,8 +279,8 @@ export default function Dashboard() {
     if (!patientId) return false;
     return labResults.some(r =>
       r.patient_id === patientId &&
-      (fOrganismo === "Todos" || r.organism === fOrganismo) &&
-      (fMaterial === "Todos" || r.sample_material === fMaterial) &&
+      (fOrganismo === "Todos" || r.organisms.includes(fOrganismo)) &&
+      (fMaterial === "Todos" || r.materials.includes(fMaterial)) &&
       (!fDataColeta || r.collection_date === fDataColeta)
     );
   };
@@ -299,8 +317,8 @@ export default function Dashboard() {
       matchDate(r.collection_date) &&
       matchSector(r.patient_id ? patientSectorMap[r.patient_id] : null) &&
       matchLeito(r.patient_id ? patientBedMap[r.patient_id] : null) &&
-      (fOrganismo === "Todos" || r.organism === fOrganismo) &&
-      (fMaterial === "Todos" || r.sample_material === fMaterial) &&
+      (fOrganismo === "Todos" || r.organisms.includes(fOrganismo)) &&
+      (fMaterial === "Todos" || r.materials.includes(fMaterial)) &&
       (!fDataColeta || r.collection_date === fDataColeta) &&
       matchPrecaucao(r.patient_id)
     ),
@@ -336,9 +354,9 @@ export default function Dashboard() {
   const topMicro = useMemo(() => {
     const map: Record<string, number> = {};
     fLabResults.forEach(r => {
-      if (r.organism) {
-        map[r.organism] = (map[r.organism] || 0) + 1;
-      }
+      r.organisms.forEach((o: string) => {
+        map[o] = (map[o] || 0) + 1;
+      });
     });
     return Object.entries(map)
       .map(([name, count]) => ({ name, count }))
@@ -769,7 +787,7 @@ export default function Dashboard() {
               <div key={a.id} className="flex items-center justify-between rounded-lg border p-3">
                 <div>
                   <p className="text-sm font-medium capitalize">{a.audit_type?.replace("_", " ")}</p>
-                  <p className="text-xs text-muted-foreground">{a.sector || "Geral"} · {parseCivilDate(a.audit_date)?.toLocaleDateString("pt-BR") ?? a.audit_date}</p>
+                  <p className="text-xs text-muted-foreground">{a.sector ? nomePadraoSetor(a.sector) : "Geral"} · {parseCivilDate(a.audit_date)?.toLocaleDateString("pt-BR") ?? a.audit_date}</p>
                 </div>
                 <Badge variant={Number(a.compliance_rate) >= 80 ? "secondary" : "destructive"}>
                   {a.compliance_rate ? `${a.compliance_rate}%` : "N/A"}

@@ -106,8 +106,6 @@ const SIGLAS = new Set(["ERC", "ESBL", "KPC", "MRSA", "VRE", "CRAB", "CRPA", "CR
 
 /**
  * Erros de digitação conhecidos (chave já em caixa padrão, em minúsculas) → nome certo.
- * Só entram aqui correções de grafia do mesmo microrganismo. Troca de gênero
- * (ex.: "Staphylococcus agalactiae") fica como está até a CCIH decidir.
  */
 const GRAFIA_CORRETA: Record<string, string> = {
   "aerococcus veridans": "Aerococcus viridans",
@@ -144,7 +142,40 @@ const GRAFIA_CORRETA: Record<string, string> = {
   "stphylococcus ureilyticus": "Staphylococcus ureilyticus",
   "streptococcus salivarios": "Streptococcus salivarius",
   "trichosporum asahii": "Trichosporon asahii",
+  "corynebacterium atriatum": "Corynebacterium striatum",
+  "providencia stuart": "Providencia stuartii",
+  "klebsiella pnm": "Klebsiella pneumoniae",
 };
+
+/**
+ * Gênero trocado na digitação → nome certo. Só entram espécies que não existem
+ * no gênero escrito (não há "Staphylococcus agalactiae"; é Streptococcus).
+ * Casos duvidosos ficam fora desta lista até a CCIH decidir.
+ */
+const GENERO_CORRETO: Record<string, string> = {
+  "staphylococcus agalactiae": "Streptococcus agalactiae",
+  "staphylococcus pneumoniae": "Streptococcus pneumoniae",
+  "staphylococcus psumoniae": "Streptococcus pneumoniae",
+  "staphylococcus mitis": "Streptococcus mitis",
+  "staphylococcus oralis": "Streptococcus oralis",
+  "staphylococcus anginosus": "Streptococcus anginosus",
+  "staphylococcus australis": "Streptococcus australis",
+  "staphylococcus dyagalactiae subsp. dysgalactiae": "Streptococcus dysgalactiae subsp. dysgalactiae",
+  "streptococcus epidermidis": "Staphylococcus epidermidis",
+};
+
+/**
+ * Siglas que juntam espécie e fenótipo num nome só. No painel viram dois
+ * itens: a espécie e o fenótipo (ESBL-KP → Klebsiella pneumoniae + ESBL).
+ */
+const SIGLA_ESPECIE_FENOTIPO: Record<string, [string, string]> = {
+  "ESBL-KP": ["Klebsiella pneumoniae", "ESBL"],
+  "ESBL-EC": ["Escherichia coli", "ESBL"],
+  "KPC-KP": ["Klebsiella pneumoniae", "ERC"],
+};
+
+/** Fenótipo escrito no fim do nome da espécie ("Proteus mirabilis ERC"). */
+const FENOTIPO_NO_FIM = /^(.+?)\s+(esbl|erc|kpc|resist(?:ente)?\s+(?:a\s+|aos\s+)?carbapen[eê]micos)$/i;
 
 function caixaDeEspecie(trecho: string): string {
   const palavras = trecho.split(" ");
@@ -170,8 +201,35 @@ export function nomePadraoOrganismo(raw: string): string {
   const sigla = t.toUpperCase();
   if (FENOTIPO_NOME_COMPLETO[sigla]) return FENOTIPO_NOME_COMPLETO[sigla];
   if (t.includes("(")) return t;
-  const padrao = t.split(/\s\/\s/).map(caixaDeEspecie).join(" / ");
-  return GRAFIA_CORRETA[padrao.toLowerCase()] ?? padrao;
+  return t
+    .split(/\s\/\s/)
+    .map(caixaDeEspecie)
+    .map(n => {
+      const k = n.toLowerCase();
+      const grafia = GRAFIA_CORRETA[k] ?? n;
+      return GENERO_CORRETO[grafia.toLowerCase()] ?? grafia;
+    })
+    .join(" / ");
+}
+
+/**
+ * Um nome gravado pode trazer espécie e fenótipo juntos ("ESBL-KP",
+ * "Klebsiella pnm ESBL", "Proteus mirabilis ERC"). Aqui eles viram itens
+ * separados, cada um com o nome padrão.
+ */
+export function organismosDoNome(raw: string): string[] {
+  let t = raw.replace(/\s+/g, " ").trim();
+  t = t.replace(/^outros\s*:\s*/i, "").trim() || t;
+  const par = SIGLA_ESPECIE_FENOTIPO[t.toUpperCase()];
+  if (par) return par.map(nomePadraoOrganismo);
+  if (!t.includes("(") && !FENOTIPO_NOME_COMPLETO[t.toUpperCase()]) {
+    const m = t.match(FENOTIPO_NO_FIM);
+    if (m) {
+      const fen = /^(esbl)$/i.test(m[2]) ? "ESBL" : "ERC";
+      return [nomePadraoOrganismo(m[1]), nomePadraoOrganismo(fen)];
+    }
+  }
+  return [nomePadraoOrganismo(t)];
 }
 
 /**
@@ -187,7 +245,34 @@ export function organismosDoExame(raw: string | null | undefined): string[] {
     .split(/\||\s\+\s|,\s|\sE\s/)
     .map(p => p.replace(/\s+/g, " ").trim())
     .filter(Boolean)
-    .map(nomePadraoOrganismo);
+    .flatMap(organismosDoNome);
   const unicos = [...new Set(partes)];
   return unicos.length ? unicos : [ORGANISMO_DESCONHECIDO];
+}
+
+export const SETOR_NAO_INFORMADO = "Não informado";
+
+/**
+ * O mesmo setor aparece gravado com nomes diferentes ("Enfermaria Pediátrica"
+ * e "Pediatria (Enfermaria)", "UTI 1 Adulto" e "UTI 1"). A chave compara sem
+ * acento, espaço, parênteses ou caixa.
+ */
+const SETOR_PADRAO: Record<string, string> = {
+  pediatriaenfermaria: "Pediatria (Enfermaria)",
+  enfermariapediatrica: "Pediatria (Enfermaria)",
+  pediatriaemergencia: "Pediatria (Emergência)",
+  emergenciapediatrica: "Pediatria (Emergência)",
+  uti1adulto: "UTI 1",
+  uti2adulto: "UTI 2",
+  uti3adulto: "UTI 3",
+  traumaclinicodentro: "Trauma Clínico Dentro",
+  traumaclinicofora: "Trauma Clínico Fora",
+};
+
+/** Nome padrão de um setor, para filtros e contagens. Vazio → "Não informado". */
+export function nomePadraoSetor(raw: string | null | undefined): string {
+  const t = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return SETOR_NAO_INFORMADO;
+  const chave = semAcento(t).replace(/[\s()]/g, "");
+  return SETOR_PADRAO[chave] ?? t;
 }

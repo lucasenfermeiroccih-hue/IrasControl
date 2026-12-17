@@ -3,7 +3,7 @@
 // Suporta chamada manual (com JWT do usuário) e chamada agendada (com SUPABASE_SERVICE_ROLE_KEY + hospital_id).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { materiaisDoExame, organismosDoExame } from "../_shared/materialBiologico.ts";
+import { materiaisDoExame, organismosDoExame, nomePadraoSetor } from "../_shared/materialBiologico.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
       for (const o of orgs) orgCounts[o] = (orgCounts[o] || 0) + 1;
       const notes = ex.notes || "";
       const m = notes.match(/Setor:\s*([^|]+)/);
-      const sector: string = (ex as any).sector || (m ? m[1].trim() : "") || (ex.patient_id ? sectorMap[ex.patient_id] : "") || "Não informado";
+      const sector: string = nomePadraoSetor((ex as any).sector || (m ? m[1].trim() : "") || (ex.patient_id ? sectorMap[ex.patient_id] : ""));
       sectorCounts[sector] = (sectorCounts[sector] || 0) + 1;
       // Per-sector detail
       if (!sectorProfileMap[sector]) sectorProfileMap[sector] = {

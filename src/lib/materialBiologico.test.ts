@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { categorizarMaterial, materiaisDoExame, ordenarMateriais, organismosDoExame, nomePadraoOrganismo, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
+import { categorizarMaterial, materiaisDoExame, ordenarMateriais, organismosDoExame, nomePadraoOrganismo, nomePadraoSetor, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
 
 describe("categorizarMaterial", () => {
   const casos: [string, string][] = [
@@ -116,8 +116,14 @@ describe("nomePadraoOrganismo", () => {
     expect(nomePadraoOrganismo("CRAB")).toBe("CRAB");
     expect(nomePadraoOrganismo("Outros: PROTEUS MIRABILIS ERC")).toBe("Proteus mirabilis ERC");
   });
-  it("não troca gênero sozinho", () => {
-    expect(nomePadraoOrganismo("Staphylococcus AGALACTIAE")).toBe("Staphylococcus agalactiae");
+  it("corrige gênero trocado só quando a espécie não existe no gênero escrito", () => {
+    expect(nomePadraoOrganismo("Staphylococcus AGALACTIAE")).toBe("Streptococcus agalactiae");
+    expect(nomePadraoOrganismo("Staphylococcus PSUMONIAE")).toBe("Streptococcus pneumoniae");
+    expect(nomePadraoOrganismo("Streptococcus EPIDERMIDIS")).toBe("Staphylococcus epidermidis");
+    expect(nomePadraoOrganismo("Staphylococcus DYAGALACTIAE SSP DYSGALACTIAE")).toBe("Streptococcus dysgalactiae subsp. dysgalactiae");
+    expect(nomePadraoOrganismo("Corynebacterium ATRIATUM")).toBe("Corynebacterium striatum");
+    expect(nomePadraoOrganismo("Staphylococcus ALBICANIS")).toBe("Staphylococcus albicanis");
+    expect(nomePadraoOrganismo("Staphylococcus haemolyticus")).toBe("Staphylococcus haemolyticus");
   });
 });
 
@@ -147,10 +153,40 @@ describe("organismosDoExame", () => {
   });
   it("não separa nomes com e minúsculo nem com barra", () => {
     expect(organismosDoExame("Staphylococcus hominis + Staphylococcus MITIS / Staphylococcus ORALIS"))
-      .toEqual(["Staphylococcus hominis", "Staphylococcus mitis / Staphylococcus oralis"]);
+      .toEqual(["Staphylococcus hominis", "Streptococcus mitis / Streptococcus oralis"]);
+  });
+  it("separa espécie e fenótipo gravados juntos", () => {
+    expect(organismosDoExame("ESBL-KP")).toEqual(["Klebsiella pneumoniae", ESBL]);
+    expect(organismosDoExame("ESBL-EC")).toEqual(["Escherichia coli", ESBL]);
+    expect(organismosDoExame("ERC | KPC-KP")).toEqual([ERC, "Klebsiella pneumoniae"]);
+    expect(organismosDoExame("KLEBSIELLA PNM ESBL")).toEqual(["Klebsiella pneumoniae", ESBL]);
+    expect(organismosDoExame("Outros: PROTEUS MIRABILIS ERC")).toEqual(["Proteus mirabilis", ERC]);
+    expect(organismosDoExame("VRE | PROVIDENCIA | Outros: Providencia stuart RESIST CARBAPENEMICOS"))
+      .toEqual(["VRE (Enterococcus resistente à vancomicina)", "Providencia", "Providencia stuartii", ERC]);
+    expect(organismosDoExame("ERC / KPC")).toEqual([ERC]);
   });
   it("vazio vira Desconhecido", () => {
     expect(organismosDoExame(null)).toEqual(["Desconhecido"]);
     expect(organismosDoExame(" | ")).toEqual(["Desconhecido"]);
+  });
+});
+
+describe("nomePadraoSetor", () => {
+  it("junta o mesmo setor escrito de formas diferentes", () => {
+    expect(nomePadraoSetor("Enfermaria Pediátrica")).toBe("Pediatria (Enfermaria)");
+    expect(nomePadraoSetor("Pediatria(Enfermaria)")).toBe("Pediatria (Enfermaria)");
+    expect(nomePadraoSetor("Pediatria Emergência")).toBe("Pediatria (Emergência)");
+    expect(nomePadraoSetor("UTI 1 Adulto")).toBe("UTI 1");
+    expect(nomePadraoSetor("Trauma ClínicoDentro")).toBe("Trauma Clínico Dentro");
+  });
+  it("mantém setores diferentes separados", () => {
+    expect(nomePadraoSetor("Trauma Clínico Fora")).toBe("Trauma Clínico Fora");
+    expect(nomePadraoSetor("Trauma Clínico")).toBe("Trauma Clínico");
+    expect(nomePadraoSetor("Pediatria")).toBe("Pediatria");
+    expect(nomePadraoSetor("UTI Neonatal")).toBe("UTI Neonatal");
+  });
+  it("vazio vira Não informado", () => {
+    expect(nomePadraoSetor(null)).toBe("Não informado");
+    expect(nomePadraoSetor("  ")).toBe("Não informado");
   });
 });
