@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { emParalelo, fetchAllRows } from "@/lib/fetchAllRows";
 import { useHospitalContext } from "./useHospitalContext";
+import { materiaisDoExame, organismosDoExame } from "@/lib/materialBiologico";
 
 export interface AntibiogramDashRecord {
   id: string;
@@ -9,8 +10,14 @@ export interface AntibiogramDashRecord {
   sampleId: string;
   sector: string;
   patientId: string;
+  /** Microrganismo(s) em texto para exibição ("ESBL, ERC"). */
   organism: string;
+  /** Microrganismos deste exame, um por item. Use esta lista em filtros e contagens. */
+  organisms: string[];
+  /** Material(is) já normalizado(s), em texto para exibição ("Swab retal, Sangue (hemocultura)"). */
   site: string;
+  /** Categorias de material deste exame, uma por material. Use esta lista em filtros e contagens. */
+  sites: string[];
   results: { antibiotic: string; method: string; value: string; sir: "S" | "I" | "R" }[];
   detectedPhenotypes: string[];
   mdr: boolean;
@@ -111,7 +118,8 @@ export function useAntibiogramDashboard() {
           sir: r.sensitivity as "S" | "I" | "R",
         }));
 
-        const organism = lab.organism || "Desconhecido";
+        const organisms = organismosDoExame(lab.organism);
+        const organism = organisms.join(", ");
 
         // Use stored sector column first; fallback to patient; final fallback to notes regex
         let sector: string = lab.sector || patientMap[lab.patient_id] || "";
@@ -122,6 +130,8 @@ export function useAntibiogramDashboard() {
           sector = setorMatch ? setorMatch[1].trim() : "";
         }
         if (!sector) sector = "Não informado";
+
+        const sites = materiaisDoExame(lab.sample_material || lab.sample_type);
 
         const detectedPhenotypes = detectPhenotypes(organism, results);
         const notes = lab.notes || "";
@@ -135,7 +145,9 @@ export function useAntibiogramDashboard() {
           sector,
           patientId: lab.patient_id || "",
           organism,
-          site: lab.sample_material || lab.sample_type || "Não informado",
+          organisms,
+          site: sites.join(", "),
+          sites,
           results,
           detectedPhenotypes,
           mdr,

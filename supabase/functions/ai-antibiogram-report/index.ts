@@ -3,6 +3,7 @@
 // Suporta chamada manual (com JWT do usuário) e chamada agendada (com SUPABASE_SERVICE_ROLE_KEY + hospital_id).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { materiaisDoExame, organismosDoExame } from "../_shared/materialBiologico.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -164,6 +165,7 @@ Deno.serve(async (req) => {
 
     // Per-sector aggregation for CCIH structured report
     type SpData = {
+      exames: number;
       culturasPorMaterial: Record<string, number>;
       organismos: Record<string, number>;
       materialOrg: Record<string, Record<string, number>>;
@@ -173,23 +175,28 @@ Deno.serve(async (req) => {
     const sectorProfileMap: Record<string, SpData> = {};
 
     for (const ex of exams) {
-      const org = ex.organism || "Desconhecido";
-      orgCounts[org] = (orgCounts[org] || 0) + 1;
+      // Um registro pode ter mais de um microrganismo ("ESBL | ERC"): conta cada um
+      const orgs = organismosDoExame(ex.organism);
+      const org = orgs.join(", ");
+      for (const o of orgs) orgCounts[o] = (orgCounts[o] || 0) + 1;
       const notes = ex.notes || "";
       const m = notes.match(/Setor:\s*([^|]+)/);
       const sector: string = (ex as any).sector || (m ? m[1].trim() : "") || (ex.patient_id ? sectorMap[ex.patient_id] : "") || "Não informado";
       sectorCounts[sector] = (sectorCounts[sector] || 0) + 1;
       // Per-sector detail
       if (!sectorProfileMap[sector]) sectorProfileMap[sector] = {
-        culturasPorMaterial: {}, organismos: {}, materialOrg: {}, bacteriaSensitivity: {},
+        exames: 0, culturasPorMaterial: {}, organismos: {}, materialOrg: {}, bacteriaSensitivity: {},
         mrsa: 0, vre: 0, kpc: 0, esbl: 0,
       };
       const sp = sectorProfileMap[sector];
-      const material: string = (ex as any).sample_material || ex.sample_type || "Não informado";
-      sp.culturasPorMaterial[material] = (sp.culturasPorMaterial[material] || 0) + 1;
-      sp.organismos[org] = (sp.organismos[org] || 0) + 1;
-      if (!sp.materialOrg[material]) sp.materialOrg[material] = {};
-      sp.materialOrg[material][org] = (sp.materialOrg[material][org] || 0) + 1;
+      // Um exame pode ter mais de um material ("Swab Retal | Hemocultura"): conta em cada categoria
+      for (const material of materiaisDoExame((ex as any).sample_material || ex.sample_type)) {
+        sp.culturasPorMaterial[material] = (sp.culturasPorMaterial[material] || 0) + 1;
+        if (!sp.materialOrg[material]) sp.materialOrg[material] = {};
+        for (const o of orgs) sp.materialOrg[material][o] = (sp.materialOrg[material][o] || 0) + 1;
+      }
+      sp.exames++;
+      for (const o of orgs) sp.organismos[o] = (sp.organismos[o] || 0) + 1;
       const month = (ex.collection_date || "").slice(0, 7);
       if (month) {
         if (!monthly[month]) monthly[month] = { total: 0, R: 0 };
@@ -225,11 +232,10 @@ Deno.serve(async (req) => {
 
     // Build setoresPerfil summary
     const setoresPerfil = Object.entries(sectorProfileMap).sort((a, b) => {
-      const ta = Object.values(a[1].culturasPorMaterial).reduce((s, v) => s + v, 0);
-      const tb = Object.values(b[1].culturasPorMaterial).reduce((s, v) => s + v, 0);
-      return tb - ta;
+      return b[1].exames - a[1].exames;
     }).map(([setor, sp]) => {
-      const totalCulturas = Object.values(sp.culturasPorMaterial).reduce((s, v) => s + v, 0);
+      // Conta exames, não materiais: um exame com dois materiais é uma cultura só
+      const totalCulturas = sp.exames;
       const prevalenciaPorMaterial: { material: string; organismo: string; count: number }[] = [];
       for (const [mat, orgMap] of Object.entries(sp.materialOrg)) {
         for (const [o, cnt] of Object.entries(orgMap).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
