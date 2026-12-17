@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { categorizarMaterial, materiaisDoExame, ordenarMateriais, organismosDoExame, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
+import { categorizarMaterial, materiaisDoExame, ordenarMateriais, organismosDoExame, nomePadraoOrganismo, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
 
 describe("categorizarMaterial", () => {
   const casos: [string, string][] = [
@@ -99,29 +99,55 @@ describe("cópia para as edge functions", () => {
   });
 });
 
+const ERC = "ERC / KPC (Enterobactéria resistente a carbapenêmicos)";
+const ESBL = "ESBL (Beta-lactamase de espectro estendido)";
+const VRE = "VRE (Enterococcus resistente à vancomicina)";
+
+describe("nomePadraoOrganismo", () => {
+  it("junta grafias do mesmo microrganismo", () => {
+    for (const n of ["Staphylococcus CAPITIS", "STAPHYLOCOCCUS CAPITIS", "staphylococcus capitis", "STAPHLOCOCCUS CAPITIS", "STAPHYLO CAPITIS"]) {
+      expect(nomePadraoOrganismo(n)).toBe("Staphylococcus capitis");
+    }
+    expect(nomePadraoOrganismo("Staphylococcus URELYTICUS")).toBe("Staphylococcus ureilyticus");
+    expect(nomePadraoOrganismo("Corynebacterium SSP")).toBe("Corynebacterium spp.");
+  });
+  it("mantém siglas em maiúsculas", () => {
+    expect(nomePadraoOrganismo("KPC-KP")).toBe("KPC-KP");
+    expect(nomePadraoOrganismo("CRAB")).toBe("CRAB");
+    expect(nomePadraoOrganismo("Outros: PROTEUS MIRABILIS ERC")).toBe("Proteus mirabilis ERC");
+  });
+  it("não troca gênero sozinho", () => {
+    expect(nomePadraoOrganismo("Staphylococcus AGALACTIAE")).toBe("Staphylococcus agalactiae");
+  });
+});
+
 describe("organismosDoExame", () => {
   it("separa microrganismos gravados juntos", () => {
-    expect(organismosDoExame("ESBL | ERC")).toEqual(["ESBL", "ERC"]);
+    expect(organismosDoExame("ESBL | ERC")).toEqual([ESBL, ERC]);
   });
   it("tira repetidos e espaços", () => {
-    expect(organismosDoExame(" KPC |KPC|  VRE ")).toEqual(["KPC", "VRE"]);
+    expect(organismosDoExame(" KPC |KPC|  VRE ")).toEqual(["KPC", VRE]);
   });
   it("mantém um microrganismo só", () => {
     expect(organismosDoExame("Klebsiella pneumoniae")).toEqual(["Klebsiella pneumoniae"]);
   });
-  it("mantém 'Outros: X' como está", () => {
-    expect(organismosDoExame("ESBL | Outros: Candida auris")).toEqual(["ESBL", "Outros: Candida auris"]);
+  it("tira o prefixo 'Outros:'", () => {
+    expect(organismosDoExame("ESBL | Outros: Candida auris")).toEqual([ESBL, "Candida auris"]);
+  });
+  it("sigla curta e nome completo do fenótipo contam como um só", () => {
+    expect(organismosDoExame("ERC | ERC / KPC (Enterobactéria resistente a carbapenêmicos)")).toEqual([ERC]);
+    expect(organismosDoExame("MRSA")).toEqual(["MRSA (Staphylococcus aureus resistente à meticilina)"]);
   });
   it("separa nomes unidos por +, vírgula ou E", () => {
     expect(organismosDoExame("Acinetobacter baumannii + Klebsiella pneumoniae")).toEqual(["Acinetobacter baumannii", "Klebsiella pneumoniae"]);
-    expect(organismosDoExame("CANDIDA CIFERRII, ENTEROBACTER CLOACEA COMPLEXO")).toEqual(["CANDIDA CIFERRII", "ENTEROBACTER CLOACEA COMPLEXO"]);
-    expect(organismosDoExame("Klebsiella AEROGENS E Proteus HAUSERI")).toEqual(["Klebsiella AEROGENS", "Proteus HAUSERI"]);
+    expect(organismosDoExame("CANDIDA CIFERRII, ENTEROBACTER CLOACEA COMPLEXO")).toEqual(["Candida ciferrii", "Enterobacter cloacae complexo"]);
+    expect(organismosDoExame("Klebsiella AEROGENS E Proteus HAUSERI")).toEqual(["Klebsiella aerogenes", "Proteus hauseri"]);
     expect(organismosDoExame("ESBL (Beta-lactamase de espectro estendido) + ERC / KPC (Enterobactéria resistente a carbapenêmicos)"))
-      .toEqual(["ESBL (Beta-lactamase de espectro estendido)", "ERC / KPC (Enterobactéria resistente a carbapenêmicos)"]);
+      .toEqual([ESBL, ERC]);
   });
   it("não separa nomes com e minúsculo nem com barra", () => {
     expect(organismosDoExame("Staphylococcus hominis + Staphylococcus MITIS / Staphylococcus ORALIS"))
-      .toEqual(["Staphylococcus hominis", "Staphylococcus MITIS / Staphylococcus ORALIS"]);
+      .toEqual(["Staphylococcus hominis", "Staphylococcus mitis / Staphylococcus oralis"]);
   });
   it("vazio vira Desconhecido", () => {
     expect(organismosDoExame(null)).toEqual(["Desconhecido"]);
