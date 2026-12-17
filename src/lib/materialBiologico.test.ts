@@ -112,6 +112,17 @@ describe("organismosDoExame", () => {
   it("mantém 'Outros: X' como está", () => {
     expect(organismosDoExame("ESBL | Outros: Candida auris")).toEqual(["ESBL", "Outros: Candida auris"]);
   });
+  it("separa nomes unidos por +, vírgula ou E", () => {
+    expect(organismosDoExame("Acinetobacter baumannii + Klebsiella pneumoniae")).toEqual(["Acinetobacter baumannii", "Klebsiella pneumoniae"]);
+    expect(organismosDoExame("CANDIDA CIFERRII, ENTEROBACTER CLOACEA COMPLEXO")).toEqual(["CANDIDA CIFERRII", "ENTEROBACTER CLOACEA COMPLEXO"]);
+    expect(organismosDoExame("Klebsiella AEROGENS E Proteus HAUSERI")).toEqual(["Klebsiella AEROGENS", "Proteus HAUSERI"]);
+    expect(organismosDoExame("ESBL (Beta-lactamase de espectro estendido) + ERC / KPC (Enterobactéria resistente a carbapenêmicos)"))
+      .toEqual(["ESBL (Beta-lactamase de espectro estendido)", "ERC / KPC (Enterobactéria resistente a carbapenêmicos)"]);
+  });
+  it("não separa nomes com e minúsculo nem com barra", () => {
+    expect(organismosDoExame("Staphylococcus hominis + Staphylococcus MITIS / Staphylococcus ORALIS"))
+      .toEqual(["Staphylococcus hominis", "Staphylococcus MITIS / Staphylococcus ORALIS"]);
+  });
   it("vazio vira Desconhecido", () => {
     expect(organismosDoExame(null)).toEqual(["Desconhecido"]);
     expect(organismosDoExame(" | ")).toEqual(["Desconhecido"]);

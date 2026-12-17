@@ -98,7 +98,13 @@ export const ORGANISMO_DESCONHECIDO = "Desconhecido";
  * Nunca devolve lista vazia.
  */
 export function organismosDoExame(raw: string | null | undefined): string[] {
-  const partes = (raw ?? "").split("|").map(p => p.replace(/\s+/g, " ").trim()).filter(Boolean);
+  // Separadores usados para gravar mais de um microrganismo no mesmo exame:
+  // "|", " + ", ", " e " E " (maiúsculo, entre espaços). " / " fica como está,
+  // porque faz parte de nomes como "ERC / KPC (...)".
+  const partes = (raw ?? "")
+    .split(/\||\s\+\s|,\s|\sE\s/)
+    .map(p => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
   const unicos = [...new Set(partes)];
   return unicos.length ? unicos : [ORGANISMO_DESCONHECIDO];
 }
