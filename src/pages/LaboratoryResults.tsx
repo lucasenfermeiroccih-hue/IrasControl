@@ -16,6 +16,7 @@ import {
   Plus, Sparkles, TrendingUp, AlertTriangle, Bug, ShieldAlert, X,
   Baby, Syringe
 } from "lucide-react";
+import { organismosDoExame } from "@/lib/materialBiologico";
 
 type SIR = "S" | "I" | "R";
 
@@ -145,7 +146,9 @@ const LaboratoryResults = () => {
     // Top organisms
     const orgCount: Record<string, number> = {};
     completedWithOrganism.forEach(r => {
-      orgCount[r.organism] = (orgCount[r.organism] || 0) + 1;
+      organismosDoExame(r.organism).forEach(org => {
+        orgCount[org] = (orgCount[org] || 0) + 1;
+      });
     });
     const topOrganisms = Object.entries(orgCount)
       .sort((a, b) => b[1] - a[1])
@@ -171,8 +174,10 @@ const LaboratoryResults = () => {
       if (!r.organism) return;
       (r.antibiogram_results || []).forEach((ab: any) => {
         if (ab.sensitivity === "R") {
-          if (!orgResults[r.organism]) orgResults[r.organism] = new Set();
-          orgResults[r.organism].add(ab.antibiotic);
+          organismosDoExame(r.organism).forEach(org => {
+            if (!orgResults[org]) orgResults[org] = new Set();
+            orgResults[org].add(ab.antibiotic);
+          });
         }
       });
     });
