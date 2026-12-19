@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { useHospitalContext } from "./useHospitalContext";
+import { organismosDoExame } from "@/lib/materialBiologico";
 
 export function useReportsAnalytics(periodo: string) {
   const { hospitalId, loading: ctxLoading } = useHospitalContext();
@@ -106,8 +107,9 @@ export function useReportsAnalytics(periodo: string) {
       if (ab.sensitivity === "R") {
         // Find lab result organism
         const lab = labResults.find((l: any) => l.id === ab.lab_result_id);
-        const org = lab?.organism || "Desconhecido";
-        orgResistance[org] = (orgResistance[org] || 0) + 1;
+        organismosDoExame(lab?.organism).forEach(org => {
+          orgResistance[org] = (orgResistance[org] || 0) + 1;
+        });
       }
     }
     const resistanceProfile = Object.entries(orgResistance).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([organismo, count]) => ({

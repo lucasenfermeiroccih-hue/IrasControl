@@ -8,6 +8,7 @@
  * data do exame) — eventos de outros meses não entram na conta.
  */
 import { isInSelectedMonths, parseFlexibleDate } from "./ctiIndicators";
+import { organismosDoExame } from "@/lib/materialBiologico";
 
 interface DeviceSwap { insercao?: string | null; retirada?: string | null }
 
@@ -162,8 +163,11 @@ export function computeTreatmentIndicators(input: {
   // Microrganismos: tabela lab_results + painel laboratorial do cadastro.
   const orgCounter: Record<string, number> = {};
   const countOrganism = (org: unknown) => {
-    const name = org ? normalizeName(String(org)) : "";
-    if (name) orgCounter[name] = (orgCounter[name] || 0) + 1;
+    // Nome padronizado e separado (ver lib/materialBiologico)
+    if (!org || !String(org).trim()) return;
+    organismosDoExame(String(org)).forEach(name => {
+      orgCounter[name] = (orgCounter[name] || 0) + 1;
+    });
   };
   labResults.forEach(l => {
     const ref = parseFlexibleDate(l.result_date) || parseFlexibleDate(l.collection_date);

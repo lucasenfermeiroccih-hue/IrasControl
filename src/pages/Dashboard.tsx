@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { openGuardiaoWithSSO } from "@/lib/guardiaoSSO";
 import { useTopN } from "@/hooks/useTopN";
 import { ExpandToggle } from "@/components/ExpandToggle";
+import { materiaisDoExame, organismosDoExame, ordenarMateriais } from "@/lib/materialBiologico";
 
 const AUDIT_TYPE_LABELS: Record<string, string> = {
   bundles: "Bundles",
@@ -197,14 +198,32 @@ export default function Dashboard() {
   }, [precautions]);
 
   // Listas únicas para selects
+  // Microrganismos e materiais separados e com nome padronizado: o mesmo exame
+  // pode ter vários juntos ("ESBL | ERC", "Swab Retal | Hemocultura") e o mesmo
+  // microrganismo chega escrito de vários jeitos. Ver lib/materialBiologico.
+  const labOrganismos = useMemo(() => {
+    const m = new Map<string, string[]>();
+    labResults.forEach(r => m.set(r.id, organismosDoExame(r.organism)));
+    return m;
+  }, [labResults]);
+  const labMateriais = useMemo(() => {
+    const m = new Map<string, string[]>();
+    labResults.forEach(r => m.set(r.id, materiaisDoExame(r.sample_material)));
+    return m;
+  }, [labResults]);
   const organismOptions = useMemo(
-    () => Array.from(new Set(labResults.map(r => r.organism).filter(Boolean))).sort(),
-    [labResults]
+    () => Array.from(new Set(labResults.filter(r => r.organism).flatMap(r => labOrganismos.get(r.id) ?? [])))
+      .sort((a, b) => a.localeCompare(b, "pt-BR")),
+    [labResults, labOrganismos]
   );
   const materialOptions = useMemo(
-    () => Array.from(new Set(labResults.map(r => r.sample_material).filter(Boolean))).sort(),
-    [labResults]
+    () => ordenarMateriais(Array.from(new Set(labResults.filter(r => r.sample_material).flatMap(r => labMateriais.get(r.id) ?? [])))),
+    [labResults, labMateriais]
   );
+  const labPassaOrganismo = (r: { id: string }) =>
+    fOrganismo === "Todos" || (labOrganismos.get(r.id) ?? []).includes(fOrganismo);
+  const labPassaMaterial = (r: { id: string }) =>
+    fMaterial === "Todos" || (labMateriais.get(r.id) ?? []).includes(fMaterial);
   const precaucaoOptions = useMemo(
     () => Array.from(new Set(precautions.map(p => p.precaution_type).filter(Boolean))).sort(),
     [precautions]
@@ -261,8 +280,8 @@ export default function Dashboard() {
     if (!patientId) return false;
     return labResults.some(r =>
       r.patient_id === patientId &&
-      (fOrganismo === "Todos" || r.organism === fOrganismo) &&
-      (fMaterial === "Todos" || r.sample_material === fMaterial) &&
+      labPassaOrganismo(r) &&
+      labPassaMaterial(r) &&
       (!fDataColeta || r.collection_date === fDataColeta)
     );
   };
@@ -277,7 +296,7 @@ export default function Dashboard() {
       matchPrecaucao(p.id) &&
       patientPassesLabFilters(p.id)
     ),
-    [patients, mes, ano, setor, fLeito, fStatus, fPrecaucao, fOrganismo, fMaterial, fDataColeta, patientPrecaucaoMap, labResults]);
+    [patients, mes, ano, setor, fLeito, fStatus, fPrecaucao, fOrganismo, fMaterial, fDataColeta, patientPrecaucaoMap, labResults, labOrganismos, labMateriais]);
   const fCases = useMemo(() =>
     cases.filter(c =>
       matchDate(c.detection_date) &&
@@ -286,7 +305,7 @@ export default function Dashboard() {
       matchPrecaucao(c.patient_id) &&
       patientPassesLabFilters(c.patient_id)
     ),
-    [cases, mes, ano, setor, fLeito, fPrecaucao, fOrganismo, fMaterial, fDataColeta, patientSectorMap, patientBedMap, patientPrecaucaoMap, labResults]);
+    [cases, mes, ano, setor, fLeito, fPrecaucao, fOrganismo, fMaterial, fDataColeta, patientSectorMap, patientBedMap, patientPrecaucaoMap, labResults, labOrganismos, labMateriais]);
   const fAudits = useMemo(() =>
     audits.filter(a => matchDate(`${a.ym}-01`) && matchSector(a.sector)),
     [audits, mes, ano, setor]);
@@ -299,12 +318,12 @@ export default function Dashboard() {
       matchDate(r.collection_date) &&
       matchSector(r.patient_id ? patientSectorMap[r.patient_id] : null) &&
       matchLeito(r.patient_id ? patientBedMap[r.patient_id] : null) &&
-      (fOrganismo === "Todos" || r.organism === fOrganismo) &&
-      (fMaterial === "Todos" || r.sample_material === fMaterial) &&
+      labPassaOrganismo(r) &&
+      labPassaMaterial(r) &&
       (!fDataColeta || r.collection_date === fDataColeta) &&
       matchPrecaucao(r.patient_id)
     ),
-    [labResults, mes, ano, setor, fLeito, fOrganismo, fMaterial, fDataColeta, fPrecaucao, patientSectorMap, patientBedMap, patientPrecaucaoMap]);
+    [labResults, mes, ano, setor, fLeito, fOrganismo, fMaterial, fDataColeta, fPrecaucao, patientSectorMap, patientBedMap, patientPrecaucaoMap, labOrganismos, labMateriais]);
 
   // Computed KPIs
   const activePatients = fPatients.filter(p => p.status === "active");
@@ -337,14 +356,14 @@ export default function Dashboard() {
     const map: Record<string, number> = {};
     fLabResults.forEach(r => {
       if (r.organism) {
-        map[r.organism] = (map[r.organism] || 0) + 1;
+        (labOrganismos.get(r.id) ?? []).forEach(nome => { map[nome] = (map[nome] || 0) + 1; });
       }
     });
     return Object.entries(map)
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
-  }, [fLabResults]);
+  }, [fLabResults, labOrganismos]);
 
   const maxMicro = topMicro.length > 0 ? topMicro[0].count : 1;
 

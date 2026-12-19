@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { categorizarMaterial, materiaisDoExame, ordenarMateriais, organismosDoExame, nomePadraoOrganismo, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
+import { categorizarMaterial, materiaisDoExame, nomeMicrorganismo, nomePadraoOrganismo, ordenarMateriais, organismosDoExame, MATERIAL_NAO_INFORMADO } from "./materialBiologico";
 
 describe("categorizarMaterial", () => {
   const casos: [string, string][] = [
@@ -101,7 +101,94 @@ describe("cópia para as edge functions", () => {
 
 const ERC = "ERC / KPC (Enterobactéria resistente a carbapenêmicos)";
 const ESBL = "ESBL (Beta-lactamase de espectro estendido)";
+const MRSA = "MRSA (Staphylococcus aureus resistente à meticilina)";
 const VRE = "VRE (Enterococcus resistente à vancomicina)";
+
+describe("organismosDoExame", () => {
+  it("separa microrganismos gravados juntos", () => {
+    expect(organismosDoExame("ESBL | ERC")).toEqual([ESBL, ERC]);
+    expect(organismosDoExame("CRAB | KPC-KP")).toEqual(["CRAB", "KPC-KP"]);
+  });
+  it("tira repetidos e espaços", () => {
+    expect(organismosDoExame(" KPC |KPC|  VRE ")).toEqual(["KPC", VRE]);
+    expect(organismosDoExame("ERC | ERC / KPC (Enterobactéria resistente a carbapenêmicos)")).toEqual([ERC]);
+  });
+  it("mantém um microrganismo só", () => {
+    expect(organismosDoExame("Klebsiella pneumoniae")).toEqual(["Klebsiella pneumoniae"]);
+  });
+  it("tira o 'Outros:' do Mapeamento de Precaução", () => {
+    expect(organismosDoExame("ESBL | Outros: Candida auris")).toEqual([ESBL, "Candida auris"]);
+    expect(organismosDoExame("ERC | Outros: PROTEUS MIRABILIS | ESBL")).toEqual([ERC, "Proteus mirabilis", ESBL]);
+  });
+  it("separa nomes unidos por +, vírgula ou E", () => {
+    expect(organismosDoExame("Acinetobacter baumannii + Klebsiella pneumoniae")).toEqual(["Acinetobacter baumannii", "Klebsiella pneumoniae"]);
+    expect(organismosDoExame("CANDIDA CIFERRII, ENTEROBACTER CLOACEA COMPLEXO")).toEqual(["Candida ciferrii", "Enterobacter cloacae complexo"]);
+    expect(organismosDoExame("Klebsiella AEROGENS E Proteus HAUSERI")).toEqual(["Klebsiella aerogenes", "Proteus hauseri"]);
+    expect(organismosDoExame(`${ESBL} + ${ERC}`)).toEqual([ESBL, ERC]);
+  });
+  it("junta o grupo do laboratório separado por barra", () => {
+    expect(organismosDoExame("Staphylococcus hominis + Staphylococcus MITIS / Staphylococcus ORALIS"))
+      .toEqual(["Staphylococcus hominis", "Streptococcus mitis/oralis"]);
+    expect(organismosDoExame("STREPTOCOCCUS AUSTRALIS/MITIS")).toEqual(["Streptococcus australis/mitis"]);
+  });
+  it("vazio vira Desconhecido", () => {
+    expect(organismosDoExame(null)).toEqual(["Desconhecido"]);
+    expect(organismosDoExame(" | ")).toEqual(["Desconhecido"]);
+  });
+});
+
+describe("nomeMicrorganismo", () => {
+  const casos: [string, string][] = [
+    // maiúsculas e minúsculas
+    ["STAPHYLOCOCCUS CAPITIS", "Staphylococcus capitis"],
+    ["staphylococcus capitis", "Staphylococcus capitis"],
+    ["Staphylococcus  LUGDUNENSIS", "Staphylococcus lugdunensis"],
+    // gênero trocado
+    ["Staphylococcus AGALACTIAE", "Streptococcus agalactiae"],
+    ["Staphylococcus PNEUMONIAE", "Streptococcus pneumoniae"],
+    ["Staphylococcus PSUMONIAE", "Streptococcus pneumoniae"],
+    ["Staphylococcus ANGINOSUS", "Streptococcus anginosus"],
+    ["Staphylococcus AUSTRALIS", "Streptococcus australis"],
+    ["Staphylococcus DYAGALACTIAE SSP DYSGALACTIAE", "Streptococcus dysgalactiae"],
+    ["Streptococcus EPIDERMIDIS", "Staphylococcus epidermidis"],
+    // erro de digitação no gênero
+    ["SATPHYLOCOCCUS CAPITIS", "Staphylococcus capitis"],
+    ["STAPHLOCOCCUS CAPITIS", "Staphylococcus capitis"],
+    ["STAPHYLO CAPITIS", "Staphylococcus capitis"],
+    ["Sthaphylococcus hominis", "Staphylococcus hominis"],
+    ["Cndida guilliermondii", "Candida guilliermondii"],
+    ["CRYPTO LAURENTII", "Cryptococcus laurentii"],
+    ["crytococcus laurentii", "Cryptococcus laurentii"],
+    ["MUMMALIICOCCUS SCIURI", "Mammaliicoccus sciuri"],
+    ["TRICHOSPORUM ASAHII", "Trichosporon asahii"],
+    // erro de digitação na espécie
+    ["STAPHYLOCOCCUS URELYTICUS", "Staphylococcus ureilyticus"],
+    ["Staphylococcus UREILYTIVUS", "Staphylococcus ureilyticus"],
+    ["Staphylococcus ÇUGDUNENSIS", "Staphylococcus lugdunensis"],
+    ["STAPHYLOCOCCUS HOMIMIS", "Staphylococcus hominis"],
+    ["Staphylococcus SAPROPRYTICUS", "Staphylococcus saprophyticus"],
+    ["aerococcus veridans", "Aerococcus viridans"],
+    ["Corynebacterium ATRIATUM", "Corynebacterium striatum"],
+    ["Corynebacterium SSP", "Corynebacterium spp."],
+    ["KLEBSIELLA AZAENAL", "Klebsiella ozaenae"],
+    ["HAEMOLYTICUS", "Staphylococcus haemolyticus"],
+    ["LUTEUS", "Micrococcus luteus"],
+    // Corynebacterium urealyticum é outra bactéria: não vira ureilyticus
+    ["Corynebacterium UREALYTICUM", "Corynebacterium urealyticum"],
+    // siglas de resistência
+    ["ERC", ERC],
+    ["MRSA", MRSA],
+    ["ESBL-KP", "ESBL-KP"],
+  ];
+  it.each(casos)("%s → %s", (entrada, esperado) => {
+    expect(nomeMicrorganismo(entrada)).toBe(esperado);
+  });
+  it("separa a resistência escrita depois do nome", () => {
+    expect(organismosDoExame("Outros: ENTEROBACTER CLOACAE ESBL")).toEqual(["Enterobacter cloacae", ESBL]);
+    expect(organismosDoExame("KLEBSIELLA PNM ESBL")).toEqual(["Klebsiella pneumoniae", ESBL]);
+    expect(organismosDoExame("Outros: Providencia stuart RESIST CARBAPENEMICOS")).toEqual(["Providencia stuartii", ERC]);
+  });
+});
 
 describe("nomePadraoOrganismo", () => {
   it("junta grafias do mesmo microrganismo", () => {
@@ -114,43 +201,8 @@ describe("nomePadraoOrganismo", () => {
   it("mantém siglas em maiúsculas", () => {
     expect(nomePadraoOrganismo("KPC-KP")).toBe("KPC-KP");
     expect(nomePadraoOrganismo("CRAB")).toBe("CRAB");
-    expect(nomePadraoOrganismo("Outros: PROTEUS MIRABILIS ERC")).toBe("Proteus mirabilis ERC");
   });
-  it("não troca gênero sozinho", () => {
-    expect(nomePadraoOrganismo("Staphylococcus AGALACTIAE")).toBe("Staphylococcus agalactiae");
-  });
-});
-
-describe("organismosDoExame", () => {
-  it("separa microrganismos gravados juntos", () => {
-    expect(organismosDoExame("ESBL | ERC")).toEqual([ESBL, ERC]);
-  });
-  it("tira repetidos e espaços", () => {
-    expect(organismosDoExame(" KPC |KPC|  VRE ")).toEqual(["KPC", VRE]);
-  });
-  it("mantém um microrganismo só", () => {
-    expect(organismosDoExame("Klebsiella pneumoniae")).toEqual(["Klebsiella pneumoniae"]);
-  });
-  it("tira o prefixo 'Outros:'", () => {
-    expect(organismosDoExame("ESBL | Outros: Candida auris")).toEqual([ESBL, "Candida auris"]);
-  });
-  it("sigla curta e nome completo do fenótipo contam como um só", () => {
-    expect(organismosDoExame("ERC | ERC / KPC (Enterobactéria resistente a carbapenêmicos)")).toEqual([ERC]);
-    expect(organismosDoExame("MRSA")).toEqual(["MRSA (Staphylococcus aureus resistente à meticilina)"]);
-  });
-  it("separa nomes unidos por +, vírgula ou E", () => {
-    expect(organismosDoExame("Acinetobacter baumannii + Klebsiella pneumoniae")).toEqual(["Acinetobacter baumannii", "Klebsiella pneumoniae"]);
-    expect(organismosDoExame("CANDIDA CIFERRII, ENTEROBACTER CLOACEA COMPLEXO")).toEqual(["Candida ciferrii", "Enterobacter cloacae complexo"]);
-    expect(organismosDoExame("Klebsiella AEROGENS E Proteus HAUSERI")).toEqual(["Klebsiella aerogenes", "Proteus hauseri"]);
-    expect(organismosDoExame("ESBL (Beta-lactamase de espectro estendido) + ERC / KPC (Enterobactéria resistente a carbapenêmicos)"))
-      .toEqual([ESBL, ERC]);
-  });
-  it("não separa nomes com e minúsculo nem com barra", () => {
-    expect(organismosDoExame("Staphylococcus hominis + Staphylococcus MITIS / Staphylococcus ORALIS"))
-      .toEqual(["Staphylococcus hominis", "Staphylococcus mitis / Staphylococcus oralis"]);
-  });
-  it("vazio vira Desconhecido", () => {
-    expect(organismosDoExame(null)).toEqual(["Desconhecido"]);
-    expect(organismosDoExame(" | ")).toEqual(["Desconhecido"]);
+  it("corrige o gênero trocado (pedido da CCIH)", () => {
+    expect(nomePadraoOrganismo("Staphylococcus AGALACTIAE")).toBe("Streptococcus agalactiae");
   });
 });
