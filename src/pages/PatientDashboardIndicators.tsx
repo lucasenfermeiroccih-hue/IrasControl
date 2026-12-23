@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Users, BedDouble, Skull, HeartPulse, Syringe,
   Activity, ArrowUpFromLine, Stethoscope, Wind, Cable, Droplets, Loader2,
-  Pill, Microscope, FileText, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, Printer
+  Pill, Microscope, FileText, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, Printer, Pencil, Check, RefreshCw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -106,6 +106,10 @@ const PatientDashboardIndicators = () => {
   const [loading, setLoading] = useState(true);
   const [pendenciasOpen, setPendenciasOpen] = useState(false);
   const [denominadorOpen, setDenominadorOpen] = useState(false);
+  // recarrega os dados (botão "Atualizar lista" das pendências) e marca as fichas já abertas para corrigir
+  const [recarga, setRecarga] = useState(0);
+  const [atualizando, setAtualizando] = useState(false);
+  const [abertosParaCorrigir, setAbertosParaCorrigir] = useState<Set<string>>(new Set());
   type SpecSortKey = "internacoes" | "percent";
   const [specSortKey, setSpecSortKey] = useState<SpecSortKey | null>(null);
   const [specSortDir, setSpecSortDir] = useState<"asc" | "desc">("desc");
@@ -146,7 +150,8 @@ const PatientDashboardIndicators = () => {
     if (!hospitalId || ctxLoading) { setLoading(false); return; }
     let cancelled = false;
     (async () => {
-      setLoading(true);
+      // 1ª carga: tela de carregamento; "Atualizar lista": recarrega em segundo plano, sem fechar a janela
+      if (recarga === 0) setLoading(true); else setAtualizando(true);
       try {
         // Paginado: o Supabase devolve no máximo 1.000 linhas por consulta.
         const pts = await fetchAllRows<PatientRow>(() => supabase
@@ -189,11 +194,11 @@ const PatientDashboardIndicators = () => {
         console.error("Erro ao carregar indicadores:", err);
         if (!cancelled) toast.error("Erro ao carregar os dados dos indicadores: " + (err?.message || "tente novamente"));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) { setLoading(false); setAtualizando(false); }
       }
     })();
     return () => { cancelled = true; };
-  }, [hospitalId, ctxLoading]);
+  }, [hospitalId, ctxLoading, recarga]);
 
   const units = useMemo(() => {
     const set = new Set<string>();
@@ -542,14 +547,20 @@ const PatientDashboardIndicators = () => {
             anoInicial={year.length ? Math.max(...year.map(Number)) : currentYear} />
 
           <Dialog open={pendenciasOpen} onOpenChange={setPendenciasOpen}>
-            <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
+            <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col">
               <DialogHeader>
                 <DialogTitle>Dados a corrigir — {indicators.periodLabel}</DialogTitle>
                 <DialogDescription>
                   {indicators.pendingPatients.length} paciente(s) com cadastro incompleto ou inconsistente que afeta os indicadores deste período.
-                  Corrija no Monitoramento de Pacientes; os números se atualizam ao recarregar esta página.
+                  Use <strong>Corrigir</strong> para abrir a ficha do paciente numa aba nova, já em edição. Depois de salvar, volte aqui e clique em <strong>Atualizar lista</strong>.
                 </DialogDescription>
               </DialogHeader>
+              <div className="flex justify-end">
+                <Button variant="outline" size="sm" className="gap-1.5" disabled={atualizando}
+                  onClick={() => { setAbertosParaCorrigir(new Set()); setRecarga(r => r + 1); }}>
+                  {atualizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Atualizar lista
+                </Button>
+              </div>
               <div className="flex-1 min-h-0 overflow-y-auto pr-1">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-background">
@@ -557,7 +568,8 @@ const PatientDashboardIndicators = () => {
                       <th className="py-2 pr-3 font-medium">Paciente</th>
                       <th className="py-2 pr-3 font-medium">Setor</th>
                       <th className="py-2 pr-3 font-medium">O que está errado</th>
-                      <th className="py-2 font-medium">O que fazer</th>
+                      <th className="py-2 pr-3 font-medium">O que fazer</th>
+                      <th className="py-2 font-medium"><span className="sr-only">Corrigir</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -578,12 +590,21 @@ const PatientDashboardIndicators = () => {
                             ))}
                           </ul>
                         </td>
-                        <td className="py-2 text-xs">
+                        <td className="py-2 pr-3 text-xs">
                           <ul className="space-y-1">
                             {Array.from(new Set(pp.items.map(it => it.code))).map(code => (
                               <li key={code}>{DATA_QUALITY_INFO[code].action}</li>
                             ))}
                           </ul>
+                        </td>
+                        <td className="py-2 text-right">
+                          <Button asChild size="sm" variant={abertosParaCorrigir.has(pp.id) ? "outline" : "default"} className="gap-1.5 whitespace-nowrap">
+                            <a href={`/patients/monitoring?paciente=${pp.id}`} target="_blank" rel="noopener noreferrer"
+                              aria-label={`Corrigir a ficha de ${pp.name} no Monitoramento de Pacientes (abre em nova aba)`}
+                              onClick={() => setAbertosParaCorrigir(prev => new Set(prev).add(pp.id))}>
+                              {abertosParaCorrigir.has(pp.id) ? <><Check className="h-4 w-4" /> Aberto</> : <><Pencil className="h-4 w-4" /> Corrigir</>}
+                            </a>
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -623,6 +644,7 @@ const PatientDashboardIndicators = () => {
                         <th className="py-1.5 px-2 font-medium">Entrada CTI</th>
                         <th className="py-1.5 px-2 font-medium">Última atualização</th>
                         <th className="py-1.5 px-2 font-medium text-right">Pac-dia no período</th>
+                        <th className="py-1.5 px-2"><span className="sr-only">Corrigir</span></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -633,6 +655,14 @@ const PatientDashboardIndicators = () => {
                           <td className="py-1.5 px-2">{r.icuAdmission ? r.icuAdmission.split("-").reverse().join("/") : "—"}</td>
                           <td className="py-1.5 px-2">{r.lastUpdate ? r.lastUpdate.split("-").reverse().join("/") : "—"}</td>
                           <td className="py-1.5 px-2 text-right tabular-nums">{r.patientDays}</td>
+                          <td className="py-1 px-2 text-right">
+                            <Button asChild size="sm" variant="outline" className="h-7 gap-1 border-amber-400 bg-background px-2 text-xs">
+                              <a href={`/patients/monitoring?paciente=${r.id}`} target="_blank" rel="noopener noreferrer"
+                                aria-label={`Corrigir a ficha de ${r.name} no Monitoramento de Pacientes (abre em nova aba)`}>
+                                <Pencil className="h-3.5 w-3.5" /> Corrigir
+                              </a>
+                            </Button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
