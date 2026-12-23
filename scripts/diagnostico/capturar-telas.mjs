@@ -200,6 +200,9 @@ const casosFicticios = [];
   }
 });
 casosFicticios.push({ ...casosFicticios[0], id: uid(), status: "investigating", infection_type: "ITU-SVD" });
+// um paciente com pendência de cadastro (sem data de entrada no CTI), para a janela "Dados a corrigir"
+pacientesFicticios.push({ ...pacientesFicticios[3], id: uid(), full_name: "Paciente fictício sem entrada no CTI", medical_record: "F99",
+  sector: "UPO", icu_admission_date: null, admission_date: mesAtual(3), discharge_date: null, status: "active", discharge_type: null });
 
 const tabelas = {
   patients: pacientesFicticios,
@@ -431,6 +434,15 @@ const telas = [
       await folha.screenshot({ path: path.join(SAIDA, "18b-denominador-folha.png"), fullPage: true });
       await folha.close();
       await pg.locator("[role=dialog]").evaluate((e) => { e.scrollTop = 0; });
+    } },
+  { nome: "19-dados-a-corrigir", url: "/patients/dashboard-indicators", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.getByRole("button", { name: /com dados a corrigir/ }).click();
+      await pg.waitForTimeout(800);
+      const [ficha] = await Promise.all([pg.context().waitForEvent("page"), pg.getByRole("link", { name: /^Corrigir a ficha/ }).first().click()]);
+      await ficha.waitForLoadState();
+      console.log("ficha aberta em:", new URL(ficha.url()).pathname + new URL(ficha.url()).search);
+      await ficha.close();
     } },
   { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
