@@ -180,7 +180,30 @@ function metricas(cid, filtros = {}) {
   };
 }
 
+// pacientes e casos de IRAS FICTÍCIOS, só para a tela do denominador global (dashboard de indicadores operacionais)
+const mesAtual = (d) => { const x = new Date(hoje.getFullYear(), hoje.getMonth(), d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const pacientesFicticios = [];
+const casosFicticios = [];
+["UTI 1 Adulto", "UTI 2 Adulto", "UTI 3 Adulto", "UPO"].forEach((setor, s) => {
+  for (let i = 0; i < 9 - s; i++) {
+    const entra = i < 2 ? dia(-40 - i) : mesAtual(1 + ((i * 3 + s) % 18));
+    const sai = i % 3 === 0 ? null : mesAtual(Math.min(hoje.getDate(), 4 + ((i * 3 + s) % 18) + 3));
+    const obito = i % 4 === 1 && sai;
+    const id = uid();
+    pacientesFicticios.push({ id, hospital_id: H, source: "manual", full_name: `Paciente fictício ${s + 1}.${i + 1}`, medical_record: `F${s}${i}`,
+      sector: setor, specialty: "Clínica médica", admission_date: entra, icu_admission_date: entra, discharge_date: sai,
+      status: sai ? (obito ? "deceased" : "discharged") : "active", discharge_type: sai ? (obito ? "Óbito" : "Alta") : null, updated_at: dia(0),
+      clinical_data: { dispInvasivos: { cvcInsercao: entra, cvcRetirada: sai, ...(i % 2 ? { vmInsercao: entra, vmRetirada: sai } : {}),
+        ...(i % 3 ? { svuInsercao: entra, svuRetirada: sai } : {}) }, antibioticos: i % 2 ? [{ nome: "Meropenem", dataInicio: mesAtual(5) }] : [] } });
+    if (i === 1 || i === 4) casosFicticios.push({ id: uid(), hospital_id: H, patient_id: id, infection_type: ["PAV", "IPCS-CVC", "ITU-SVD", "ISC"][(i + s) % 4],
+      infection_site: null, classificacao: "IRAS confirmada", status: "confirmed", device_type: null, device_related: true, detection_date: mesAtual(8), classif: null });
+  }
+});
+casosFicticios.push({ ...casosFicticios[0], id: uid(), status: "investigating", infection_type: "ITU-SVD" });
+
 const tabelas = {
+  patients: pacientesFicticios,
+  infection_cases: casosFicticios,
   hospital_users: [{ id: uid(), hospital_id: H, user_id: U, is_active: true, is_primary_admin: true }],
   hospitals: [{ id: H, name: "Hospital Demonstração", type: "geral" }],
   profiles: pessoas.map((p) => ({ user_id: p.user_id, full_name: p.full_name, email: p.email, phone: null })),
@@ -396,6 +419,18 @@ const telas = [
       await pg.getByRole("button", { name: "Pré-visualizar" }).click();
       await pg.waitForTimeout(2500);
       await pg.getByText("Capa", { exact: true }).first().scrollIntoViewIfNeeded();
+    } },
+  { nome: "18-denominador-global", url: "/patients/dashboard-indicators", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.getByRole("button", { name: /Denominador global/ }).click();
+      await pg.waitForTimeout(1500);
+      const [folha] = await Promise.all([pg.waitForEvent("popup"), pg.getByRole("button", { name: /Imprimir folha/ }).click()]);
+      await folha.waitForLoadState();
+      await folha.evaluate(() => { window.print = () => {}; });
+      await folha.pdf({ path: path.join(SAIDA, "denominador-global-teste.pdf"), format: "A4", printBackground: true, preferCSSPageSize: true });
+      await folha.screenshot({ path: path.join(SAIDA, "18b-denominador-folha.png"), fullPage: true });
+      await folha.close();
+      await pg.locator("[role=dialog]").evaluate((e) => { e.scrollTop = 0; });
     } },
   { nome: "09-coleta-fotos-celular", url: `/diagnostico-situacional/coleta/${cycleSectors[0].id}`, tam: "mobile", acao: (pg) => pg.getByRole("button", { name: "Fotos do setor" }).click() },
 ];
