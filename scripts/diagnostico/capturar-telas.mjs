@@ -205,6 +205,8 @@ pacientesFicticios.push({ ...pacientesFicticios[3], id: uid(), full_name: "Pacie
   sector: "UPO", icu_admission_date: null, admission_date: mesAtual(3), discharge_date: null, status: "active", discharge_type: null });
 
 const tabelas = {
+  hospital_logos: [{ hospital_id: H, logo_type: "hospital", storage_path: "logo-hospital.png", display_order: 0 },
+    { hospital_id: H, logo_type: "scih", storage_path: "logo-scih.png", display_order: 1 }],
   patients: pacientesFicticios,
   infection_cases: casosFicticios,
   hospital_users: [{ id: uid(), hospital_id: H, user_id: U, is_active: true, is_primary_admin: true }],
@@ -328,6 +330,10 @@ async function responder(route) {
   if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
   if (url.pathname.startsWith("/auth/v1/user")) return corpo(usuario);
   if (url.pathname.startsWith("/auth/v1/")) return corpo({});
+  if (url.pathname.includes("/hospital-logos/")) {
+    const arq = url.pathname.endsWith("logo-scih.png") ? "logo-ccih.png" : "logo-hgni.png";
+    return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: readFileSync(path.join(RAIZ, "public", arq)) });
+  }
   if (url.pathname.startsWith("/storage/v1/object/") && req.method() === "GET") {
     // "foto" grande, como a de um celular, para medir a compressão do PDF
     // cada caminho recebe uma captura diferente (fotos distintas, como no campo)
@@ -434,6 +440,15 @@ const telas = [
       await folha.screenshot({ path: path.join(SAIDA, "18b-denominador-folha.png"), fullPage: true });
       await folha.close();
       await pg.locator("[role=dialog]").evaluate((e) => { e.scrollTop = 0; });
+    } },
+  { nome: "20-relatorio-com-denominador", url: "/patients/dashboard-indicators", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.waitForTimeout(1500);
+      await pg.getByRole("button", { name: "Relatório PDF" }).nth(1).click();
+      await pg.waitForTimeout(1500);
+      const [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 120000 }), pg.getByRole("button", { name: /Download PDF/ }).click()]);
+      await dl.saveAs(path.join(SAIDA, "relatorio-operacional-com-denominador.pdf"));
+      await pg.getByText(/Anexo 1 — Denominador global/).scrollIntoViewIfNeeded();
     } },
   { nome: "19-dados-a-corrigir", url: "/patients/dashboard-indicators", tam: "desktop", janela: true,
     acao: async (pg) => {

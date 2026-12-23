@@ -33,6 +33,8 @@ import {
 } from "@/lib/patient-indicators";
 import { DashboardPdfReport, type DashboardReportData } from "@/components/DashboardPdfReport";
 import DenominadorGlobalDialog from "@/components/DenominadorGlobalDialog";
+import { useDenominadorGlobal } from "@/hooks/useDenominadorGlobal";
+import { corpoDaFolha, desenharFolhaPdf } from "@/lib/denominadorGlobal";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { KpiCard3D } from "@/components/KpiCard3D";
@@ -205,6 +207,13 @@ const PatientDashboardIndicators = () => {
     patients.forEach(p => { if (p.sector) set.add(p.sector); });
     return Array.from(set).sort();
   }, [patients]);
+
+  // Denominador global: o mesmo estado (mês, setores, correções) na janela e no relatório PDF
+  const dg = useDenominadorGlobal({
+    hospitalId, hospitalName: hospitalName || "", patients, devices, prescriptions, labResults, setores: units,
+    mesInicial: month.length ? Math.min(...month.map(Number)) : currentMonth,
+    anoInicial: year.length ? Math.max(...year.map(Number)) : currentYear,
+  });
 
   const filteredPatients = useMemo(
     () => unit.length === 0 ? patients : patients.filter(p => p.sector && unit.includes(p.sector)),
@@ -432,6 +441,7 @@ const PatientDashboardIndicators = () => {
               "Apresentar estes indicadores na reunião mensal da CCIH e ao núcleo de qualidade hospitalar.",
             ],
             filenamePrefix: "indicadores-operacionais",
+            anexos: [(() => { const folha = dg.folha(); return { titulo: `Denominador global — ${dg.mesAno}`, ...corpoDaFolha(folha), desenhar: (pdf: import("jspdf").jsPDF) => desenharFolhaPdf(pdf, folha) }; })()],
           }} />
           <MultiSelectFilter
             label="Unidade"
@@ -540,11 +550,7 @@ const PatientDashboardIndicators = () => {
             )}
           </div>
 
-          <DenominadorGlobalDialog open={denominadorOpen} onOpenChange={setDenominadorOpen}
-            hospitalId={hospitalId} hospitalName={hospitalName || ""} patients={patients} devices={devices}
-            prescriptions={prescriptions} labResults={labResults} setores={units}
-            mesInicial={month.length ? Math.min(...month.map(Number)) : currentMonth}
-            anoInicial={year.length ? Math.max(...year.map(Number)) : currentYear} />
+          <DenominadorGlobalDialog open={denominadorOpen} onOpenChange={setDenominadorOpen} dg={dg} setores={units} />
 
           <Dialog open={pendenciasOpen} onOpenChange={setPendenciasOpen}>
             <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col">

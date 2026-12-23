@@ -169,9 +169,9 @@ const vazio = (): ValoresColuna => Object.fromEntries(
 ) as ValoresColuna;
 
 /** Valores de uma unidade (um ou mais setores do cadastro de pacientes). */
-export function valoresDaUnidade(f: FonteDenominador, setores: string[]): ValoresColuna & { pendentes: number } {
+export function valoresDaUnidade(f: FonteDenominador, setores: string[]): ValoresColuna & { pendentes: number; semEntrada: number } {
   const v = vazio();
-  if (setores.length === 0) return { ...v, tempoMedio: null, pendentes: 0 };
+  if (setores.length === 0) return { ...v, tempoMedio: null, pendentes: 0, semEntrada: 0 };
   const doSetor = f.patients.filter((p) => p.sector && setores.includes(p.sector));
   const cti = computeCtiIndicators(doSetor, { months: [f.mes], years: [f.ano], sectors: setores, today: f.today ?? new Date() });
   const t = cti.totals;
@@ -207,7 +207,9 @@ export function valoresDaUnidade(f: FonteDenominador, setores: string[]): Valore
     .filter((c) => ["confirmed", "closed"].includes(c.status) && (contaComoIh(c) || /obito relacionado/.test(sem(c.infection_type))))
     .map((c) => c.patient_id));
   v.obitosComIh = cti.perPatient.filter((b) => b.isDeath && comIrasNaInternacao.has(b.id)).length;
-  return { ...v, pendentes: noMes.filter(emInvestigacao).length };
+  // sem "Data Int. CTI" o paciente conta 0 paciente-dia e 0 dia de VM/CVC/SVD (regra do núcleo do CTI)
+  const semEntrada = new Set(cti.dataQuality.filter((q) => q.code === "MISSING_ICU_ADMISSION" && q.inPeriod).map((q) => q.patientId)).size;
+  return { ...v, pendentes: noMes.filter(emInvestigacao).length, semEntrada };
 }
 
 /** Total da folha: soma das unidades; o tempo médio é recalculado (paciente-dia ÷ saídas), nunca somado. */
@@ -226,11 +228,45 @@ export const fmtValor = (k: ChaveLinha, v: number | null | undefined) =>
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
 
-/** Folha A4 retrato pronta para imprimir, no formato do formulário em papel. */
-export function htmlDaFolha(p: {
+export interface DadosFolha {
   unidade: string; mesAno: string; colunas: string[]; valores: ValoresColuna[]; total: ValoresColuna;
   geradoEm: string; responsavel?: string;
-}) {
+  /** logos em data URL (Configurações → logos): hospital à esquerda, SCIH à direita */
+  logos?: { hospital?: string | null; scih?: string[] };
+}
+
+const CSS_FOLHA = `
+.dg-folha { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; width: 182mm; }
+.dg-folha * { box-sizing: border-box; }
+.dg-folha .topo { display: flex; align-items: center; justify-content: space-between; gap: 6mm; min-height: 16mm; margin-bottom: 4mm; }
+.dg-folha .topo .lado { flex: 0 0 46mm; display: flex; align-items: center; gap: 2mm; }
+.dg-folha .topo .lado.dir { justify-content: flex-end; }
+.dg-folha .topo img { max-height: 16mm; max-width: 44mm; object-fit: contain; }
+.dg-folha .topo .lado.dir img { max-width: 22mm; }
+.dg-folha h1 { flex: 1; font-size: 13pt; text-align: center; text-decoration: underline; margin: 0; letter-spacing: .3px; }
+.dg-folha .cab { display: flex; justify-content: space-between; gap: 10mm; font-size: 10.5pt; margin: 0 4mm 4mm; }
+.dg-folha .cab .linha { display: flex; align-items: flex-end; flex: 1; }
+.dg-folha .cab b { font-weight: normal; margin-right: 2mm; }
+.dg-folha .cab span { flex: 1; border-bottom: 1px solid #000; padding: 0 2mm 1px; font-weight: bold; }
+.dg-folha table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.dg-folha th, .dg-folha td { border: 1px solid #000; padding: 2.2px 5px; height: 6.1mm; }
+.dg-folha th { font-family: "Times New Roman", serif; font-size: 9.5pt; text-align: center; }
+.dg-folha th:first-child { width: 33%; }
+.dg-folha td.n { text-align: center; font-variant-numeric: tabular-nums; }
+.dg-folha td.tot { font-weight: bold; background: #f2f2f2; }
+.dg-folha tr.titulo td:first-child, .dg-folha tr.destaque td:first-child { font-weight: bold; }
+.dg-folha tr.vazia td { height: 5.2mm; }
+.dg-folha .ass { margin-top: 14mm; display: flex; gap: 14mm; font-size: 9pt; }
+.dg-folha .ass div { flex: 1; border-top: 1px solid #000; padding-top: 1mm; text-align: center; }
+.dg-folha .rodape { margin-top: 5mm; font-size: 8pt; color: #333; display: flex; justify-content: space-between; gap: 6mm; }
+`;
+
+/** Só imagens em data URL entram na folha (as logos são baixadas e convertidas antes). */
+const imagem = (src: string | null | undefined, alt: string) =>
+  src && /^data:image\/[a-z+.-]+;base64,/i.test(src) ? `<img src="${src}" alt="${esc(alt)}">` : "";
+
+/** Corpo da folha (CSS com escopo .dg-folha + HTML): usado na impressão e no relatório PDF. */
+export function corpoDaFolha(p: DadosFolha): { css: string; html: string } {
   const cab = p.colunas.map((c) => `<th>${esc(c)}</th>`).join("");
   const corpo = LINHAS.map((l) => {
     if (l.tipo === "vazia") return `<tr class="vazia"><td></td>${p.colunas.map(() => "<td></td>").join("")}<td></td></tr>`;
@@ -238,34 +274,121 @@ export function htmlDaFolha(p: {
     const cel = p.valores.map((v) => `<td class="n">${fmtValor(l.chave, v[l.chave])}</td>`).join("");
     return `<tr${l.destaque ? ' class="destaque"' : ""}><td>${esc(l.rotulo)}</td>${cel}<td class="n tot">${fmtValor(l.chave, p.total[l.chave])}</td></tr>`;
   }).join("");
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Denominador global ${esc(p.mesAno)}</title>
-<style>
-@page { size: A4 portrait; margin: 14mm 14mm 12mm; }
-* { box-sizing: border-box; }
-body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; }
-h1 { font-size: 13pt; text-align: center; text-decoration: underline; margin: 0 0 6mm; letter-spacing: .3px; }
-.cab { display: flex; justify-content: space-between; gap: 10mm; font-size: 10.5pt; margin: 0 4mm 4mm; }
-.cab span { flex: 1; border-bottom: 1px solid #000; padding: 0 2mm 1px; font-weight: bold; }
-.cab b { font-weight: normal; margin-right: 2mm; }
-.linha { display: flex; align-items: flex-end; flex: 1; }
-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
-th, td { border: 1px solid #000; padding: 2.2px 5px; height: 6.1mm; }
-th { font-family: "Times New Roman", serif; font-size: 9.5pt; text-align: center; }
-th:first-child { width: 33%; }
-td.n { text-align: center; font-variant-numeric: tabular-nums; }
-td.tot { font-weight: bold; background: #f2f2f2; }
-tr.titulo td:first-child, tr.destaque td:first-child { font-weight: bold; }
-tr.vazia td { height: 5.2mm; }
-.rodape { margin-top: 5mm; font-size: 8pt; color: #333; display: flex; justify-content: space-between; gap: 6mm; }
-.ass { margin-top: 14mm; display: flex; gap: 14mm; font-size: 9pt; }
-.ass div { flex: 1; border-top: 1px solid #000; padding-top: 1mm; text-align: center; }
-@media screen { body { max-width: 190mm; margin: 10mm auto; } }
-</style></head><body>
-<h1>DENOMINADOR GLOBAL</h1>
+  const scih = (p.logos?.scih ?? []).slice(0, 3).map((s, i) => imagem(s, `Logo SCIH ${i + 1}`)).join("");
+  const html = `<div class="dg-folha">
+<div class="topo"><div class="lado">${imagem(p.logos?.hospital, "Logo do hospital")}</div><h1>DENOMINADOR GLOBAL</h1><div class="lado dir">${scih}</div></div>
 <div class="cab"><div class="linha"><b>UNIDADE:</b><span>${esc(p.unidade)}</span></div><div class="linha"><b>MÊS/ANO:</b><span>${esc(p.mesAno)}</span></div></div>
 <table><thead><tr><th></th>${cab}<th>TOTAL</th></tr></thead><tbody>${corpo}</tbody></table>
 <div class="ass"><div>${esc(p.responsavel || "Responsável pelo preenchimento")}</div><div>Coordenação da CCIH</div></div>
 <div class="rodape"><span>Preenchido pelo IRASControl a partir do monitoramento de pacientes e da investigação de casos. Sem dados de pacientes.</span><span>${esc(p.geradoEm)}</span></div>
+</div>`;
+  return { css: CSS_FOLHA, html };
+}
+
+/** Folha A4 retrato pronta para imprimir, no formato do formulário em papel. */
+export function htmlDaFolha(p: DadosFolha) {
+  const { css, html } = corpoDaFolha(p);
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Denominador global ${esc(p.mesAno)}</title>
+<style>
+@page { size: A4 portrait; margin: 14mm 14mm 12mm; }
+body { margin: 0; background: #fff; }
+@media screen { body { padding: 10mm 0; } .dg-folha { margin: 0 auto; } }
+${css}
+</style></head><body>
+${html}
 <script>window.onload=()=>{setTimeout(()=>window.print(),300)}</script>
 </body></html>`;
+}
+
+/** Desenha a folha numa página A4 do jsPDF (vetorial, para o relatório PDF), no mesmo layout da impressão. */
+export function desenharFolhaPdf(pdf: import("jspdf").jsPDF, p: DadosFolha, x0 = 14, y0 = 14, largura = 182) {
+  const preto = () => { pdf.setTextColor(0, 0, 0); pdf.setDrawColor(0, 0, 0); };
+  preto();
+  // logos: hospital à esquerda, SCIH à direita
+  const logo = (src: string | null | undefined, x: number, y: number, hMax: number, wMax: number, alinhar: "esq" | "dir") => {
+    if (!src || !/^data:image\//.test(src)) return 0;
+    try {
+      const pr = pdf.getImageProperties(src);
+      const esc = Math.min(hMax / pr.height, wMax / pr.width);
+      const w = pr.width * esc;
+      const h = pr.height * esc;
+      pdf.addImage(src, pr.fileType || "PNG", alinhar === "esq" ? x : x - w, y + (hMax - h) / 2, w, h, undefined, "FAST");
+      return w;
+    } catch { return 0; }
+  };
+  logo(p.logos?.hospital, x0, y0, 16, 44, "esq");
+  let xd = x0 + largura;
+  for (const s of [...(p.logos?.scih ?? [])].slice(0, 3).reverse()) xd -= logo(s, xd, y0, 15, 22, "dir") + 2;
+
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(13);
+  const titulo = "DENOMINADOR GLOBAL";
+  const tw = pdf.getTextWidth(titulo);
+  const cx = x0 + largura / 2;
+  pdf.text(titulo, cx, y0 + 9.5, { align: "center" });
+  pdf.setLineWidth(0.3);
+  pdf.line(cx - tw / 2, y0 + 10.5, cx + tw / 2, y0 + 10.5);
+
+  // unidade e mês/ano
+  let y = y0 + 25;
+  const campo = (rotulo: string, valor: string, x: number, w: number) => {
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(10);
+    pdf.text(rotulo, x, y);
+    const xr = x + pdf.getTextWidth(rotulo) + 2;
+    pdf.setFont("helvetica", "bold");
+    pdf.text((pdf.splitTextToSize(valor, w - (xr - x) - 1) as string[])[0] ?? "", xr + 1, y - 0.4);
+    pdf.setLineWidth(0.2);
+    pdf.line(xr, y + 0.8, x + w, y + 0.8);
+  };
+  campo("UNIDADE:", p.unidade, x0 + 4, largura / 2 - 10);
+  campo("MÊS/ANO:", p.mesAno, x0 + largura / 2 + 4, largura / 2 - 8);
+
+  // tabela
+  y += 6;
+  const c0 = largura * 0.33;
+  const cw = (largura - c0) / (p.colunas.length + 1);
+  const xs = [x0, ...Array.from({ length: p.colunas.length + 1 }, (_, i) => x0 + c0 + i * cw)];
+  const celula = (txt: string, i: number, yy: number, h: number, opts: { bold?: boolean; centro?: boolean; fundo?: boolean } = {}) => {
+    const x = xs[i];
+    const w = i === 0 ? c0 : cw;
+    if (opts.fundo) { pdf.setFillColor(242, 242, 242); pdf.rect(x, yy, w, h, "F"); }
+    pdf.setLineWidth(0.2); pdf.rect(x, yy, w, h);
+    if (!txt) return;
+    pdf.setFont("helvetica", opts.bold ? "bold" : "normal");
+    pdf.text(txt, opts.centro ? x + w / 2 : x + 1.5, yy + h / 2 + 1.2, { align: opts.centro ? "center" : "left" });
+  };
+  pdf.setFontSize(9);
+  const hCab = 6.4;
+  celula("", 0, y, hCab);
+  p.colunas.forEach((c, i) => celula(c, i + 1, y, hCab, { bold: true, centro: true }));
+  celula("TOTAL", p.colunas.length + 1, y, hCab, { bold: true, centro: true });
+  y += hCab;
+  for (const l of LINHAS) {
+    const h = l.tipo === "vazia" ? 4.6 : 5.9;
+    pdf.setFontSize(8.8);
+    if (l.tipo === "valor") {
+      celula(l.rotulo, 0, y, h, { bold: l.destaque });
+      p.valores.forEach((v, i) => celula(fmtValor(l.chave, v[l.chave]), i + 1, y, h, { centro: true }));
+      celula(fmtValor(l.chave, p.total[l.chave]), p.colunas.length + 1, y, h, { centro: true, bold: true, fundo: true });
+    } else {
+      celula(l.tipo === "titulo" ? l.rotulo : "", 0, y, h, { bold: true });
+      for (let i = 1; i <= p.colunas.length + 1; i++) celula("", i, y, h);
+    }
+    y += h;
+  }
+
+  // assinaturas e rodapé
+  y += 16;
+  const wa = (largura - 14) / 2;
+  pdf.setLineWidth(0.3);
+  pdf.line(x0, y, x0 + wa, y);
+  pdf.line(x0 + wa + 14, y, x0 + largura, y);
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9);
+  pdf.text(p.responsavel || "Responsável pelo preenchimento", x0 + wa / 2, y + 4.5, { align: "center" });
+  pdf.text("Coordenação da CCIH", x0 + wa + 14 + wa / 2, y + 4.5, { align: "center" });
+  y += 11;
+  pdf.setFontSize(7.5); pdf.setTextColor(60, 60, 60);
+  pdf.text(pdf.splitTextToSize("Preenchido pelo IRASControl a partir do monitoramento de pacientes e da investigação de casos. Sem dados de pacientes.", largura * 0.66) as string[], x0, y);
+  pdf.text(p.geradoEm, x0 + largura, y, { align: "right" });
+  preto();
 }
