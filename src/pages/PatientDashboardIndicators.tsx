@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Users, BedDouble, Skull, HeartPulse, Syringe,
   Activity, ArrowUpFromLine, Stethoscope, Wind, Cable, Droplets, Loader2,
-  Pill, Microscope, FileText, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft
+  Pill, Microscope, FileText, ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, Printer
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -32,6 +32,7 @@ import {
   type IndicatorPrescription,
 } from "@/lib/patient-indicators";
 import { DashboardPdfReport, type DashboardReportData } from "@/components/DashboardPdfReport";
+import DenominadorGlobalDialog from "@/components/DenominadorGlobalDialog";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { KpiCard3D } from "@/components/KpiCard3D";
@@ -104,6 +105,7 @@ const PatientDashboardIndicators = () => {
   const [labResults, setLabResults] = useState<IndicatorLabResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendenciasOpen, setPendenciasOpen] = useState(false);
+  const [denominadorOpen, setDenominadorOpen] = useState(false);
   type SpecSortKey = "internacoes" | "percent";
   const [specSortKey, setSpecSortKey] = useState<SpecSortKey | null>(null);
   const [specSortDir, setSpecSortDir] = useState<"asc" | "desc">("desc");
@@ -516,6 +518,10 @@ const PatientDashboardIndicators = () => {
             <Button variant="outline" size="sm" className="gap-1.5" onClick={handleDownloadConference}>
               <FileText className="h-4 w-4" /> Conferência (CSV)
             </Button>
+            <Button size="sm" className="gap-1.5" onClick={() => setDenominadorOpen(true)}
+              title="Folha mensal do denominador global (UTI 1, UTI 2, UTI 3, UPO e total), já preenchida, para conferir e imprimir">
+              <Printer className="h-4 w-4" /> Denominador global
+            </Button>
             {indicators.pendingPatients.length > 0 && (
               <Button
                 variant="outline"
@@ -528,6 +534,12 @@ const PatientDashboardIndicators = () => {
               </Button>
             )}
           </div>
+
+          <DenominadorGlobalDialog open={denominadorOpen} onOpenChange={setDenominadorOpen}
+            hospitalId={hospitalId} hospitalName={hospitalName || ""} patients={patients} devices={devices}
+            prescriptions={prescriptions} labResults={labResults} setores={units}
+            mesInicial={month.length ? Math.min(...month.map(Number)) : currentMonth}
+            anoInicial={year.length ? Math.max(...year.map(Number)) : currentYear} />
 
           <Dialog open={pendenciasOpen} onOpenChange={setPendenciasOpen}>
             <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
