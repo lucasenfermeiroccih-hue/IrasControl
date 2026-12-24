@@ -330,6 +330,13 @@ async function responder(route) {
   if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
   if (url.pathname.startsWith("/auth/v1/user")) return corpo(usuario);
   if (url.pathname.startsWith("/auth/v1/")) return corpo({});
+  if (url.pathname.startsWith("/functions/v1/dashboard-pdf-report")) {
+    // relatório da IA simulado: um PDF de uma página (o app anexa a folha do denominador)
+    const { jsPDF } = require("jspdf");
+    const d = new jsPDF({ unit: "mm", format: "a4" });
+    d.text("Relatório de Indicadores Operacionais (IA simulada)", 15, 20);
+    return corpo({ pdfBase64: Buffer.from(d.output("arraybuffer")).toString("base64"), aiContent: "" });
+  }
   if (url.pathname.includes("/hospital-logos/")) {
     const arq = url.pathname.endsWith("logo-scih.png") ? "logo-ccih.png" : "logo-hgni.png";
     return route.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: readFileSync(path.join(RAIZ, "public", arq)) });
@@ -449,6 +456,12 @@ const telas = [
       const [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 120000 }), pg.getByRole("button", { name: /Download PDF/ }).click()]);
       await dl.saveAs(path.join(SAIDA, "relatorio-operacional-com-denominador.pdf"));
       await pg.getByText(/Anexo 1 — Denominador global/).scrollIntoViewIfNeeded();
+    } },
+  { nome: "21-relatorio-ia-com-denominador", url: "/patients/dashboard-indicators", tam: "desktop", janela: true,
+    acao: async (pg) => {
+      await pg.waitForTimeout(1500);
+      const [dl] = await Promise.all([pg.waitForEvent("download", { timeout: 120000 }), pg.getByRole("button", { name: "Relatório PDF" }).first().click()]);
+      await dl.saveAs(path.join(SAIDA, "relatorio-ia-com-denominador.pdf"));
     } },
   { nome: "19-dados-a-corrigir", url: "/patients/dashboard-indicators", tam: "desktop", janela: true,
     acao: async (pg) => {
