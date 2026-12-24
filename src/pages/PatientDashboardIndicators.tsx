@@ -34,7 +34,7 @@ import {
 import { DashboardPdfReport, type DashboardReportData } from "@/components/DashboardPdfReport";
 import DenominadorGlobalDialog from "@/components/DenominadorGlobalDialog";
 import { useDenominadorGlobal } from "@/hooks/useDenominadorGlobal";
-import { corpoDaFolha, desenharFolhaPdf } from "@/lib/denominadorGlobal";
+import { corpoDaFolha, desenharFolhaPdf, type DadosFolha } from "@/lib/denominadorGlobal";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { KpiCard3D } from "@/components/KpiCard3D";
@@ -380,6 +380,7 @@ const PatientDashboardIndicators = () => {
             <FileText className="h-4 w-4" /> Gerar Plano 5W2H
           </Button>
           <PdfReportButton
+            folha={dg.folha}
             indicators={indicators}
             month={month}
             year={year}
@@ -1215,7 +1216,9 @@ function TopRankCard({ title, icon: Icon, iconColor, data, barColor, emptyText, 
   );
 }
 
-function PdfReportButton({ indicators, month, year, unit }: {
+function PdfReportButton({ indicators, month, year, unit, folha }: {
+  /** folha do denominador global, anexada como última página do relatório da IA */
+  folha?: () => DadosFolha;
   indicators: any;
   month: string[];
   year: string[];
@@ -1261,8 +1264,17 @@ function PdfReportButton({ indicators, month, year, unit }: {
 
       // Decode base64 to blob and download
       const binary = atob(data.pdfBase64);
-      const bytes = new Uint8Array(binary.length);
+      let bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      if (folha) {
+        try {
+          const { anexarFolhaAoPdf } = await import("@/lib/denominadorPdf");
+          bytes = await anexarFolhaAoPdf(bytes, folha());
+        } catch (e) {
+          console.error("Não foi possível anexar o denominador global:", e);
+          toast.warning("O relatório saiu sem a folha do denominador global", { description: "Imprima a folha pelo botão Denominador global." });
+        }
+      }
       const blob = new Blob([bytes], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
