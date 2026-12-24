@@ -109,3 +109,28 @@ describe("denominador global", () => {
     expect((html.match(/<tr/g) ?? []).length).toBe(LINHAS.length + 1);
   });
 });
+
+describe("denominador global — avisos e logos", () => {
+  it("paciente sem Data Int. CTI conta a partir da Data de Admissão e é sinalizado", () => {
+    const semData = pac({ id: "u1", sector: "UPO", admission_date: "2026-11-05", icu_admission_date: null,
+      clinical_data: { dispInvasivos: { svuInsercao: "2026-11-05", cvcInsercao: "2026-11-05", vmInsercao: "2026-11-05" } } });
+    const v = valoresDaUnidade({ patients: [semData], devices: [], prescriptions: [], labResults: [], casos: [], mes: 10, ano: 2026,
+      today: new Date(2026, 11, 2) }, ["UPO"]);
+    expect(v.pacienteDia).toBe(26); // 05 a 30/11
+    expect(v.svdDia).toBe(26);
+    expect(v.cvcDia).toBe(26);
+    expect(v.vmDia).toBe(26);
+    expect(v.pacienteExposto).toBe(1);
+    expect(v.semEntrada).toBe(1);
+  });
+
+  it("folha leva as logos em data URL e ignora endereço externo", () => {
+    const base = Object.fromEntries(LINHAS.flatMap((l) => (l.tipo === "valor" ? [[l.chave, 0]] : []))) as never;
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    const html = htmlDaFolha({ unidade: "CTI", mesAno: "Novembro/2026", colunas: ["UTI 1"], valores: [base], total: base, geradoEm: "x",
+      logos: { hospital: png, scih: ["https://exemplo.com/logo.png", png] } });
+    expect(html).toContain('alt="Logo do hospital"');
+    expect(html).not.toContain("exemplo.com");
+    expect((html.match(/<img /g) ?? []).length).toBe(2);
+  });
+});

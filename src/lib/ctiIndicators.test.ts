@@ -197,8 +197,21 @@ describe("CTI indicators — qualidade de dado", () => {
     expect(r.totals.ctiPatientDays).toBe(1);
   });
 
-  it("sem icu_admission_date → 0 paciente-dia + flag (não zera em silêncio)", () => {
-    const p = mkPatient({ icu_admission_date: null, status: "active" });
+  it("sem icu_admission_date → conta a partir da Data de Admissão + flag para conferir", () => {
+    const p = mkPatient({ sector: "UPO", icu_admission_date: null, admission_date: "2026-09-21", status: "active",
+      clinical_data: disp({ svuInsercao: "2026-09-21", cvcInsercao: "2026-09-25", vmInsercao: "2026-09-21", vmRetirada: "2026-09-23" }) });
+    const r = computeCtiIndicators([p], filter({ sectors: ["UPO"] }));
+    expect(r.totals.ctiPatientDays).toBe(10);      // 21 a 30/09
+    expect(r.totals.newAdmissions).toBe(1);
+    expect(r.totals.deviceDays.svu).toBe(10);
+    expect(r.totals.deviceDays.cvc).toBe(6);       // 25 a 30/09
+    expect(r.totals.deviceDays.vm).toBe(2);        // 21 e 22 (não conta o dia da retirada)
+    expect(r.dataQualitySummary.MISSING_ICU_ADMISSION).toBe(1);
+    expect(r.perPatient[0].icuAdmission).toBe("2026-09-21");
+  });
+
+  it("sem Data Int. CTI e sem Data de Admissão → 0 paciente-dia + flag", () => {
+    const p = { ...mkPatient({ icu_admission_date: null, status: "active" }), admission_date: "" };
     const r = computeCtiIndicators([p], filter());
     expect(r.totals.ctiPatientDays).toBe(0);
     expect(r.dataQualitySummary.MISSING_ICU_ADMISSION).toBe(1);

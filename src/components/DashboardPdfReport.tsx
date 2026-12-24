@@ -55,6 +55,18 @@ export interface DashboardReportData {
   recommendations: string[];
   extraTables?: ReportTable[];
   filenamePrefix?: string;
+  /**
+   * Páginas anexas (ex.: folha do denominador global): cada uma sai numa página A4
+   * própria no fim do PDF, no layout dela. `css` deve ter escopo próprio; o HTML é
+   * gerado pelo sistema (texto escapado), nunca digitado pelo usuário.
+   */
+  anexos?: ReportAnexo[];
+}
+
+export interface ReportAnexo {
+  titulo: string; css: string; html: string;
+  /** desenho vetorial da página no PDF (preferido à captura do HTML, que serve à pré-visualização) */
+  desenhar?: (pdf: import("jspdf").jsPDF) => void;
 }
 
 // ─── Internal Helpers ──────────────────────────────────────────────────────────
@@ -333,6 +345,7 @@ export function DashboardPdfReport({ data }: { data: DashboardReportData }) {
   const [open, setOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const docRef = useRef<HTMLDivElement>(null);
+  const anexoRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const handleDownload = async () => {
     if (!docRef.current) return;
@@ -388,6 +401,19 @@ export function DashboardPdfReport({ data }: { data: DashboardReportData }) {
         pageNum++;
       }
 
+      // Anexos: cada um numa página própria, reduzido para caber numa folha A4
+      for (const [i, el] of anexoRefs.current.slice(0, data.anexos?.length ?? 0).entries()) {
+        const desenhar = data.anexos?.[i]?.desenhar;
+        if (desenhar) { pdf.addPage(); desenhar(pdf); continue; }
+        if (!el) continue;
+        const c = await html2canvasLib(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, windowWidth: 794 });
+        const escala = Math.min(usableW / c.width, usableH / c.height);
+        const w = c.width * escala;
+        const h = c.height * escala;
+        pdf.addPage();
+        pdf.addImage(c.toDataURL("image/jpeg", 0.95), "JPEG", margin + (usableW - w) / 2, margin, w, h);
+      }
+
       const prefix = data.filenamePrefix || "relatorio-dashboard";
       pdf.save(`${prefix}-${new Date().toISOString().slice(0, 10)}.pdf`);
       toast.success("Relatório PDF exportado com sucesso!");
@@ -423,6 +449,14 @@ export function DashboardPdfReport({ data }: { data: DashboardReportData }) {
             <div className="flex justify-center">
               <div style={{ transform: "scale(0.82)", transformOrigin: "top center", width: "794px" }}>
                 <ReportDocument data={data} docRef={docRef} />
+                {(data.anexos ?? []).map((a, i) => (
+                  <div key={a.titulo} style={{ marginTop: "24px" }}>
+                    <div style={{ fontSize: "11px", color: "#6b7280", margin: "0 0 6px 4px" }}>Anexo {i + 1} — {a.titulo} (página própria no PDF)</div>
+                    <div ref={(el) => { anexoRefs.current[i] = el; }}
+                      style={{ background: "#ffffff", padding: "40px 52px", width: "794px", boxSizing: "border-box" }}
+                      dangerouslySetInnerHTML={{ __html: `<style>${a.css}</style>${a.html}` }} />
+                  </div>
+                ))}
               </div>
             </div>
           </div>
