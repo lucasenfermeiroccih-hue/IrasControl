@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { emParalelo, fetchAllRows } from "@/lib/fetchAllRows";
 import { useHospitalContext } from "./useHospitalContext";
-import { materiaisDoExame, organismosDoExame } from "@/lib/materialBiologico";
+import { materiaisDoExame, organismosDoExame, nomePadraoSetor } from "@/lib/materialBiologico";
 
 export interface AntibiogramDashRecord {
   id: string;
@@ -129,7 +129,8 @@ export function useAntibiogramDashboard() {
           const setorMatch = notes.match(/Setor:\s*([^|]+)/);
           sector = setorMatch ? setorMatch[1].trim() : "";
         }
-        if (!sector) sector = "Não informado";
+        // Mesmo setor gravado com nomes diferentes ("Enfermaria Pediátrica" / "Pediatria (Enfermaria)")
+        sector = nomePadraoSetor(sector);
 
         const sites = materiaisDoExame(lab.sample_material || lab.sample_type);
 
