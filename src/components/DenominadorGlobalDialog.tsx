@@ -97,11 +97,11 @@ export default function DenominadorGlobalDialog({ open, onOpenChange, dg, setore
           </p>
         )}
         {dg.semEntrada.length > 0 && (
-          <p className="flex gap-2 rounded-lg border border-rose-500/50 bg-rose-50 p-2 text-xs text-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
+          <p className="flex gap-2 rounded-lg border border-amber-500/50 bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>
-              {dg.semEntrada.map((x) => `${x.coluna}: ${x.n} paciente(s)`).join(" · ")} sem <strong>Data Int. CTI</strong> neste mês. Sem essa data o paciente conta
-              zero paciente-dia e zero dia de VM, CVC e SVD. Lance a data na ficha (janela "Dados a corrigir" → Corrigir) e reabra esta folha.
+              {dg.semEntrada.map((x) => `${x.coluna}: ${x.n} paciente(s)`).join(" · ")} sem <strong>Data Int. CTI</strong> neste mês. Eles estão contando
+              paciente-dia e dias de VM, CVC e SVD a partir da <strong>Data de Admissão</strong>. Confira e lance a Data Int. CTI na ficha (janela "Dados a corrigir" → Corrigir).
             </span>
           </p>
         )}

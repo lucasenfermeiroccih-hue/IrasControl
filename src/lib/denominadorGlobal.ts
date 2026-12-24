@@ -207,7 +207,7 @@ export function valoresDaUnidade(f: FonteDenominador, setores: string[]): Valore
     .filter((c) => ["confirmed", "closed"].includes(c.status) && (contaComoIh(c) || /obito relacionado/.test(sem(c.infection_type))))
     .map((c) => c.patient_id));
   v.obitosComIh = cti.perPatient.filter((b) => b.isDeath && comIrasNaInternacao.has(b.id)).length;
-  // sem "Data Int. CTI" o paciente conta 0 paciente-dia e 0 dia de VM/CVC/SVD (regra do núcleo do CTI)
+  // sem "Data Int. CTI" o paciente conta a partir da Data de Admissão (regra do núcleo do CTI) e é sinalizado para conferência
   const semEntrada = new Set(cti.dataQuality.filter((q) => q.code === "MISSING_ICU_ADMISSION" && q.inPeriod).map((q) => q.patientId)).size;
   return { ...v, pendentes: noMes.filter(emInvestigacao).length, semEntrada };
 }

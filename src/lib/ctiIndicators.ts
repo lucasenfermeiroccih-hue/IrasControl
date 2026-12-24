@@ -21,8 +21,10 @@
  *  - O período no CTI é [icu_admission_date, discharge_date || today], atribuído
  *    ao `sector` ATUAL do paciente. (Limitação: não há histórico de permanência
  *    por setor; transferências entre CTIs não são reconstruíveis.)
- *  - Pacientes em setor de CTI SEM `icu_admission_date` contribuem 0 paciente-dia
- *    e recebem a flag MISSING_ICU_ADMISSION (não são zerados em silêncio).
+ *  - Pacientes SEM `icu_admission_date` (comum na UPO, onde a "Data Int. CTI" fica
+ *    em branco) usam a `admission_date` ("Data de Admissão" no setor) como entrada:
+ *    contam paciente-dia e dispositivo-dia a partir dela e recebem a flag
+ *    MISSING_ICU_ADMISSION, para a data ser conferida e lançada.
  *  - Pacientes "ativos" sem atualização há mais de 30 dias continuam contando, mas
  *    recebem a flag STALE_ACTIVE (provável alta não lançada no Monitoramento).
  */
@@ -84,7 +86,7 @@ export const INFORMATIONAL_CODES: DataQualityCode[] = ["DEVICE_BEFORE_CTI_ENTRY"
 
 /** Rótulo e orientação de correção de cada pendência, para a tela. */
 export const DATA_QUALITY_INFO: Record<DataQualityCode, { label: string; action: string }> = {
-  MISSING_ICU_ADMISSION: { label: "Sem data de entrada no CTI/setor", action: "Lançar a data de entrada (conta zero paciente-dia sem ela)" },
+  MISSING_ICU_ADMISSION: { label: "Sem data de entrada no CTI/setor", action: "Conferir e lançar a Data Int. CTI (enquanto isso, conta a partir da Data de Admissão)" },
   DISCHARGE_BEFORE_ADMISSION: { label: "Saída antes da entrada no CTI", action: "Corrigir a data de entrada ou a de saída" },
   DEVICE_REMOVAL_BEFORE_INSERTION: { label: "Retirada de dispositivo antes da inserção", action: "Corrigir a data de inserção ou de retirada" },
   DEVICE_OUTSIDE_CTI_STAY: { label: "Dispositivo sem retirada após a saída", action: "Lançar a data real de retirada do dispositivo" },
@@ -411,15 +413,19 @@ export function computeCtiIndicators(patients: CtiPatientRow[], filter: CtiFilte
     const patientFlags: DataQualityCode[] = [];
     const flag = (code: DataQualityCode, detail?: string) => { patientFlags.push(code); addFlag(p, code, detail); };
 
-    const icuStart = parseCivilDate(p.icu_admission_date);
+    // Entrada no setor: Data Int. CTI; sem ela, a Data de Admissão (sinalizada para conferência).
+    const icuStart = parseCivilDate(p.icu_admission_date) ?? parseCivilDate(p.admission_date);
     let ctiDays = new Set<string>();
 
-    if (!icuStart) {
-      flag("MISSING_ICU_ADMISSION", "Sem data de entrada no CTI (icu_admission_date)");
-    } else {
+    if (!p.icu_admission_date) {
+      flag("MISSING_ICU_ADMISSION", icuStart
+        ? `Sem Data Int. CTI — contando a partir da Data de Admissão (${dayKey(icuStart).split("-").reverse().join("/")})`
+        : "Sem Data Int. CTI nem Data de Admissão (conta zero paciente-dia)");
+    }
+    if (icuStart) {
       let stayEnd = p.discharge_date ? parseCivilDate(p.discharge_date) : null;
       if (stayEnd && stayEnd < icuStart) {
-        flag("DISCHARGE_BEFORE_ADMISSION", `Saída "${p.discharge_date}" < entrada CTI "${p.icu_admission_date}"`);
+        flag("DISCHARGE_BEFORE_ADMISSION", `Saída "${p.discharge_date}" < entrada CTI "${p.icu_admission_date || p.admission_date}"`);
         stayEnd = icuStart; // clampa: episódio de 1 dia
       }
       ctiDays = daysInIntervals(icuStart, lastCensusDay(icuStart, stayEnd), intervals, today);
@@ -475,7 +481,7 @@ export function computeCtiIndicators(patients: CtiPatientRow[], filter: CtiFilte
 
     perPatient.push({
       id: p.id, name: p.full_name, sector: p.sector, specialty: p.specialty,
-      icuAdmission: p.icu_admission_date, discharge: p.discharge_date,
+      icuAdmission: p.icu_admission_date || p.admission_date || null, discharge: p.discharge_date,
       ctiPatientDays: ctiDays.size, isNewAdmission, isDischarge, isDeath, isTransfer, isActive, presentAtPeriodEnd,
       deviceDays, flags: patientFlags,
     });

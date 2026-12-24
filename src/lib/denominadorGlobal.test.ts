@@ -111,15 +111,16 @@ describe("denominador global", () => {
 });
 
 describe("denominador global — avisos e logos", () => {
-  it("conta paciente sem Data Int. CTI (zero paciente-dia e zero dispositivo-dia)", () => {
+  it("paciente sem Data Int. CTI conta a partir da Data de Admissão e é sinalizado", () => {
     const semData = pac({ id: "u1", sector: "UPO", admission_date: "2026-11-05", icu_admission_date: null,
       clinical_data: { dispInvasivos: { svuInsercao: "2026-11-05", cvcInsercao: "2026-11-05", vmInsercao: "2026-11-05" } } });
     const v = valoresDaUnidade({ patients: [semData], devices: [], prescriptions: [], labResults: [], casos: [], mes: 10, ano: 2026,
       today: new Date(2026, 11, 2) }, ["UPO"]);
-    expect(v.pacienteDia).toBe(0);
-    expect(v.svdDia).toBe(0);
-    expect(v.cvcDia).toBe(0);
-    expect(v.vmDia).toBe(0);
+    expect(v.pacienteDia).toBe(26); // 05 a 30/11
+    expect(v.svdDia).toBe(26);
+    expect(v.cvcDia).toBe(26);
+    expect(v.vmDia).toBe(26);
+    expect(v.pacienteExposto).toBe(1);
     expect(v.semEntrada).toBe(1);
   });
 

@@ -117,7 +117,7 @@ export function useDenominadorGlobal(p: {
   return {
     mes, ano, mesAno, unidade, responsavel, mapa, ajustes, nAjustes, valores, total, casos, carregando, erroCasos, logos,
     pendentes: calculado.reduce((s, v) => s + v.pendentes, 0),
-    /** por coluna: pacientes do mês sem "Data Int. CTI" (contam zero paciente-dia e zero dispositivo-dia) */
+    /** por coluna: pacientes do mês sem "Data Int. CTI" (contam a partir da Data de Admissão; conferir) */
     semEntrada: COLUNAS_PADRAO.map((c, i) => ({ coluna: c, n: calculado[i].semEntrada })).filter((x) => x.n > 0),
     setMes: (m: number) => { setMesBruto(m); setAjustes({}); },
     setAno: (a: number) => { setAnoBruto(a); setAjustes({}); },
