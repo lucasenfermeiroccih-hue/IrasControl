@@ -30,7 +30,7 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
     if (n.status === "pronta" && !n.carimbo) add("atencao", "SINAN", n.id, "Ficha pronta sem carimbo", quem, para);
     if (n.status === "enviada" && !n.recibo) add("revisar", "SINAN", n.id, "Enviada sem comprovante de recebimento", quem, para);
     if (!n.patient_id && !/surto|epizo|tracoma/.test(n.arquivo)) add("atencao", "SINAN", n.id, "Ficha sem paciente", quem, para);
-    if (n.data_sintomas && n.data_sintomas > n.data_notificacao) add("critico", "SINAN", n.id, "Sintomas depois da notificação", `${quem} · ${br(n.data_sintomas)} > ${br(n.data_notificacao)}`, para);
+    if (n.data_sintomas && n.data_sintomas > n.data_notificacao) add("critico", "SINAN", n.id, "Data do caso depois da notificação", `${quem} · ${br(n.data_sintomas)} > ${br(n.data_notificacao)}`, para);
     if (n.data_notificacao > hoje) add("critico", "SINAN", n.id, "Notificação com data futura", quem, para);
     const f = d.semanas.find((s) => s.epi_year === n.epi_year && s.epi_week === n.epi_week);
     if (f && n.created_at > f.fechada_em) add("atencao", "Semanas", n.id, "Notificação entrou depois da semana fechada", `${quem} · ${nomeSemana({ ano: n.epi_year, semana: n.epi_week })}`, para);

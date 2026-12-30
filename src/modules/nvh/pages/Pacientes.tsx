@@ -46,7 +46,7 @@ export default function Pacientes() {
                 </div>
                 <div className="flex items-center gap-1 text-sm">
                   <Button asChild size="sm" variant="ghost"><Link to={`/nvh/sinan?q=${encodeURIComponent(p.nome)}`}>{conta.get(p.id)?.[0] ?? 0} SINAN</Link></Button>
-                  <Button asChild size="sm" variant="ghost"><Link to={`/nvh/gal?q=${encodeURIComponent(p.nome)}`}>{conta.get(p.id)?.[1] ?? 0} exames</Link></Button>
+                  <Button asChild size="sm" variant="ghost"><Link to={`/nvh/gal?q=${encodeURIComponent(p.nome)}`}>{conta.get(p.id)?.[1] ?? 0} {conta.get(p.id)?.[1] === 1 ? "exame" : "exames"}</Link></Button>
                   {pode("edit") && <><Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${p.id}`}>Notificar</Link></Button><Button size="sm" variant="outline" onClick={() => setEd(p)}>Editar</Button></>}
                 </div>
               </li>

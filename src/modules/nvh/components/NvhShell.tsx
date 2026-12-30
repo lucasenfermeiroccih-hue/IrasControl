@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { ErroTela } from "@/components/ErroTela";
@@ -15,6 +15,12 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
   const { hospitalId, acesso, pode } = useNvh();
   const { pathname } = useLocation();
   const ativar = useAcao(() => rpc("nvh_install", { p_hospital: hospitalId }), "Módulo NVH ativado");
+  const abas = useRef<HTMLElement>(null);
+  // no celular as abas rolam: a aba aberta fica sempre à vista
+  useEffect(() => {
+    const n = abas.current, a = n?.querySelector<HTMLElement>("[aria-current=page]");
+    if (n && a) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2;
+  }, [pathname, acesso.data]);
   const soCcih = !pode("view") && pode("ccih");
 
   let corpo: ReactNode = children;
@@ -39,8 +45,8 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
         </div>
         {corpo === children && acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </header>
-      <nav aria-label="Seções do NVH" className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 rounded-xl border bg-muted/40 p-1">
+      <nav ref={abas} aria-label="Seções do NVH" className="relative -mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+        <div className="flex w-max gap-1 sm:w-auto sm:flex-wrap rounded-xl border bg-muted/40 p-1">
           {NVH_MENU.filter((m) => !soCcih || m.url === "/nvh/ccih").map((m) => (
             <NavLink key={m.url} to={m.url} end={m.url === "/nvh"} className={({ isActive }) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors",
               isActive ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>

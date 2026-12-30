@@ -237,6 +237,9 @@ def ajustar(fid, c):
     if c["p"] == 0 or fid != "influenza-v5" or (c["n"] or 0) >= 44:  # a pág. 2 da influenza recomeça a contagem
         c.update(AJUSTES.get((fid, c["n"]), {}))
         for k in [k for k, v in c.items() if v is None and k in ("comum", "casas", "yc", "extras", "itens", "opcoes", "caixa", "par")]: del c[k]
+    if c.get("comum") == "sexo": c["rotulo"] = "Sexo"
+    if c.get("comum") == "agravo": c["rotulo"] = "Agravo/doença"
+    c["rotulo"] = c["rotulo"].replace("Sinomas", "Sintomas").replace("Data do Notificação", "Data da Notificação")
     nr = norm(c["rotulo"]); ex = c.get("extras") or []
     if c["tipo"] == "texto" and re.search(r"\bdata\b", nr):  # "Se óbito, data", "1ª dose - data da aplicação"
         g = next((e for e in ex if len(e.get("casas") or []) == 8), None)

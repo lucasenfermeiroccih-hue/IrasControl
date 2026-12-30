@@ -82,7 +82,7 @@
  },
  {
   "id": "drt-acidente-de-trabalho-grave",
-  "nome": "Acidente de Trabalho (DRT)",
+  "nome": "Acidente de Trabalho Grave (DRT)",
   "cid": "Y96",
   "prazo": "imediato",
   "grupo": "Saúde do trabalhador",
