@@ -95,8 +95,19 @@ export function ordenarMateriais(lista: string[]): string[] {
 
 export const ORGANISMO_DESCONHECIDO = "Desconhecido";
 
-/** Siglas de fenótipo gravadas curtas → nome usado no cadastro (src/data/microorganisms.ts). */
-const FENOTIPO_NOME_COMPLETO: Record<string, string> = {
+/**
+ * Nomes dos microrganismos.
+ *
+ * O mesmo microrganismo chega escrito de várias formas: em maiúsculas
+ * ("STAPHYLOCOCCUS CAPITIS"), com erro de digitação ("STAPHLOCOCCUS",
+ * "URELYTICUS"), com o gênero trocado ("Staphylococcus agalactiae" é
+ * Streptococcus) ou como sigla do Mapeamento de Precaução ("ERC" e
+ * "ERC / KPC (...)" são a mesma coisa). Aqui cada um vira um nome único só para
+ * mostrar e filtrar: o que foi digitado no banco não muda.
+ */
+
+/** Siglas de resistência que viram o nome completo usado no cadastro do exame. */
+const RESISTENCIA: Record<string, string> = {
   ERC: "ERC / KPC (Enterobactéria resistente a carbapenêmicos)",
   "ERC / KPC": "ERC / KPC (Enterobactéria resistente a carbapenêmicos)",
   ESBL: "ESBL (Beta-lactamase de espectro estendido)",
@@ -104,83 +115,168 @@ const FENOTIPO_NOME_COMPLETO: Record<string, string> = {
   VRE: "VRE (Enterococcus resistente à vancomicina)",
 };
 
-/** Siglas que ficam em maiúsculas dentro de um nome. */
-const SIGLAS = new Set(["ERC", "ESBL", "KPC", "MRSA", "VRE", "CRAB", "CRPA", "CRE", "MDR", "MBL", "EC", "KP", "BK", "HIV", "HPV"]);
+/** Siglas que ficam como estão (mais específicas que as de cima). */
+const SIGLAS = new Set(["CRAB", "CRPA", "KPC", "KPC-KP", "ESBL-KP", "ESBL-EC"]);
+
+/** Erros de digitação no gênero (em minúsculas, sem acento). */
+const GENERO: Record<string, string> = {
+  cndida: "candida",
+  crypto: "cryptococcus",
+  crytococcus: "cryptococcus",
+  corynebacterim: "corynebacterium",
+  satphylococcus: "staphylococcus",
+  staohylococcus: "staphylococcus",
+  staphlococcus: "staphylococcus",
+  staphylo: "staphylococcus",
+  staphylocccus: "staphylococcus",
+  sthaphylococcus: "staphylococcus",
+  stphylococcus: "staphylococcus",
+  mummaliicoccus: "mammaliicoccus",
+  trichosporum: "trichosporon",
+  pseudiglutamicibacter: "pseudoglutamicibacter",
+};
 
 /**
- * Erros de digitação conhecidos (chave já em caixa padrão, em minúsculas) → nome certo.
- * Só entram aqui correções de grafia do mesmo microrganismo. Troca de gênero
- * (ex.: "Staphylococcus agalactiae") fica como está até a CCIH decidir.
+ * Correções de gênero e espécie, pela chave "gênero espécie" (minúsculas, sem
+ * acento, gênero já corrigido). Gênero trocado: agalactiae, pneumoniae,
+ * anginosus, mitis, oralis, australis e dysgalactiae são Streptococcus;
+ * epidermidis é Staphylococcus.
  */
-const GRAFIA_CORRETA: Record<string, string> = {
-  "aerococcus veridans": "Aerococcus viridans",
-  "candida ciferii": "Candida ciferrii",
-  "candida guillermondii": "Candida guilliermondii",
-  "cndida guilliermondii": "Candida guilliermondii",
-  "corynebacterim coyleae": "Corynebacterium coyleae",
-  "corynebacterium aurimocosum": "Corynebacterium aurimucosum",
-  "crypto laurentii": "Cryptococcus laurentii",
-  "crytococcus laurentii": "Cryptococcus laurentii",
-  "enterobacter cloacea complexo": "Enterobacter cloacae complexo",
-  "enterococcus gallinarium": "Enterococcus gallinarum",
-  "klebsiella aerogens": "Klebsiella aerogenes",
-  "klebsiella azaenal": "Klebsiella ozaenae",
-  "mummaliicoccus sciuri": "Mammaliicoccus sciuri",
-  "pseudiglutamicibacter cumminsii": "Pseudoglutamicibacter cumminsii",
-  "pseudomonas putidas": "Pseudomonas putida",
-  "satphylococcus capitis": "Staphylococcus capitis",
-  "staphlococcus capitis": "Staphylococcus capitis",
-  "staphylo capitis": "Staphylococcus capitis",
-  "staphylocccus capitis": "Staphylococcus capitis",
-  "staohylococcus arlettae": "Staphylococcus arlettae",
-  "staphylococcus coprae": "Staphylococcus caprae",
-  "staphylococcus çugdunensis": "Staphylococcus lugdunensis",
+const ESPECIE: Record<string, string> = {
+  "staphylococcus agalactiae": "Streptococcus agalactiae",
+  "staphylococcus pneumoniae": "Streptococcus pneumoniae",
+  "staphylococcus psumoniae": "Streptococcus pneumoniae",
+  "staphylococcus anginosus": "Streptococcus anginosus",
+  "staphylococcus mitis": "Streptococcus mitis",
+  "staphylococcus oralis": "Streptococcus oralis",
+  "staphylococcus australis": "Streptococcus australis",
+  "staphylococcus dyagalactiae": "Streptococcus dysgalactiae",
+  "staphylococcus dysgalactiae": "Streptococcus dysgalactiae",
+  "streptococcus epidermidis": "Staphylococcus epidermidis",
+  "streptococcus salivarios": "Streptococcus salivarius",
+  "staphylococcus urealyticus": "Staphylococcus ureilyticus",
+  "staphylococcus urelyticus": "Staphylococcus ureilyticus",
+  "staphylococcus ureilytivus": "Staphylococcus ureilyticus",
+  "staphylococcus homimis": "Staphylococcus hominis",
   "staphylococcus legdunensis": "Staphylococcus lugdunensis",
   "staphylococcus lugduensis": "Staphylococcus lugdunensis",
   "staphylococcus lugdunesis": "Staphylococcus lugdunensis",
-  "staphylococcus homimis": "Staphylococcus hominis",
-  "sthaphylococcus hominis": "Staphylococcus hominis",
+  "staphylococcus cugdunensis": "Staphylococcus lugdunensis",
   "staphylococcus sapropryticus": "Staphylococcus saprophyticus",
-  "staphylococcus urealyticus": "Staphylococcus ureilyticus",
-  "staphylococcus ureilytivus": "Staphylococcus ureilyticus",
-  "staphylococcus urelyticus": "Staphylococcus ureilyticus",
-  "stphylococcus ureilyticus": "Staphylococcus ureilyticus",
-  "streptococcus salivarios": "Streptococcus salivarius",
-  "trichosporum asahii": "Trichosporon asahii",
+  "staphylococcus coprae": "Staphylococcus caprae",
+  "aerococcus veridans": "Aerococcus viridans",
+  "candida ciferii": "Candida ciferrii",
+  "candida guillermondii": "Candida guilliermondii",
+  "candida haemuloni": "Candida haemulonii",
+  "corynebacterium atriatum": "Corynebacterium striatum",
+  "corynebacterium aurimocosum": "Corynebacterium aurimucosum",
+  "corynebacterium ssp": "Corynebacterium spp.",
+  "corynebacterium spp": "Corynebacterium spp.",
+  "trichosporon spp": "Trichosporon spp.",
+  "trichosporon ssp": "Trichosporon spp.",
+  "klebsiella aerogens": "Klebsiella aerogenes",
+  "klebsiella azaenal": "Klebsiella ozaenae",
+  "klebsiella pnm": "Klebsiella pneumoniae",
+  "enterococcus gallinarium": "Enterococcus gallinarum",
+  "enterobacter cloacea": "Enterobacter cloacae",
+  "pseudomonas putidas": "Pseudomonas putida",
+  "providencia stuart": "Providencia stuartii",
 };
 
-function caixaDeEspecie(trecho: string): string {
-  const palavras = trecho.split(" ");
-  return palavras
-    .map((w, i) => {
-      if (w.split("-").every(p => SIGLAS.has(p.toUpperCase())) && w === w.toUpperCase()) return w;
-      const baixo = w.toLowerCase();
-      if (/^s[sp]p\.?$/.test(baixo)) return i === palavras.length - 1 ? "spp." : "subsp.";
-      return i === 0 ? baixo.charAt(0).toUpperCase() + baixo.slice(1) : baixo;
-    })
-    .join(" ");
+/** Só a espécie, sem o gênero. */
+const SO_ESPECIE: Record<string, string> = {
+  haemolyticus: "Staphylococcus haemolyticus",
+  luteus: "Micrococcus luteus",
+};
+
+/** Palavras que, depois do nome, só dizem a subespécie (o resto é tirado). */
+const RESTO_IGNORADO = new Set(["ssp", "subsp"]);
+
+function chave(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ç/g, "c");
 }
 
-/**
- * Nome padrão de UM microrganismo: tira o prefixo "Outros:", troca a sigla
- * curta de fenótipo pelo nome do cadastro ("ERC" → "ERC / KPC (...)"), põe na
- * caixa de espécie ("STAPHYLOCOCCUS CAPITIS" → "Staphylococcus capitis") e
- * corrige erros de digitação conhecidos.
- */
+function maiusculaInicial(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+/** Um nome (já separado dos outros) → lista de nomes padronizados. */
+function padronizarUm(bruto: string): string[] {
+  let texto = bruto.trim().replace(/^outros\s*:\s*/i, "").replace(/\s+/g, " ").trim();
+  if (!texto) return [];
+
+  // Sigla de resistência, curta ("ERC") ou com a explicação ("ERC / KPC (...)")
+  const sigla = texto.replace(/\s*\(.*\)\s*$/, "").trim().toUpperCase();
+  if (RESISTENCIA[sigla]) return [RESISTENCIA[sigla]];
+  if (SIGLAS.has(sigla)) return [sigla];
+
+  // Dois nomes num grupo do laboratório: "Staphylococcus MITIS / Staphylococcus ORALIS"
+  if (texto.includes(" / ") && !texto.includes("(")) {
+    const lados = texto.split(" / ").map(l => padronizarUm(l)[0]).filter(Boolean);
+    const generos = new Set(lados.map(l => l.split(" ")[0]));
+    if (lados.length > 1 && generos.size === 1) {
+      return [`${lados[0]}/${lados.slice(1).map(l => l.split(" ").slice(1).join(" ")).join("/")}`];
+    }
+    return [lados.join(" / ")];
+  }
+
+  // Resistência escrita depois do nome: "ENTEROBACTER CLOACAE ESBL",
+  // "Providencia stuart RESIST CARBAPENEMICOS"
+  const extras: string[] = [];
+  const resist = texto.search(/\s+resist\w*\s+(a\s+)?carbapen/i);
+  if (resist > 0) {
+    extras.push(RESISTENCIA.ERC);
+    texto = texto.slice(0, resist);
+  }
+  const palavras = texto.split(" ");
+  while (palavras.length > 1) {
+    const ultima = palavras[palavras.length - 1].toUpperCase();
+    if (RESISTENCIA[ultima]) extras.unshift(RESISTENCIA[ultima]);
+    else if (SIGLAS.has(ultima)) extras.unshift(ultima);
+    else break;
+    palavras.pop();
+  }
+
+  const minusculas = palavras.map(p => chave(p));
+  minusculas[0] = GENERO[minusculas[0]] ?? minusculas[0];
+  // "Streptococcus dysgalactiae ssp dysgalactiae": fica só gênero e espécie.
+  // "Enterobacter cloacae complexo" fica como está.
+  const corte = minusculas.findIndex((p, i) => i >= 2 && RESTO_IGNORADO.has(p));
+  if (corte !== -1) minusculas.splice(corte);
+
+  let nome: string;
+  if (minusculas.length === 1 && SO_ESPECIE[minusculas[0]]) {
+    nome = SO_ESPECIE[minusculas[0]];
+  } else if (ESPECIE[minusculas.join(" ")]) {
+    nome = ESPECIE[minusculas.join(" ")];
+  } else if (minusculas.length >= 2 && ESPECIE[`${minusculas[0]} ${minusculas[1]}`]) {
+    // Mantém o que vem depois da espécie ("complexo")
+    nome = [ESPECIE[`${minusculas[0]} ${minusculas[1]}`], ...minusculas.slice(2)].join(" ");
+  } else {
+    // Gênero com inicial maiúscula e o resto minúsculo; usa o texto original
+    // para não perder acentos.
+    const original = palavras.map(p => p.toLowerCase());
+    original[0] = minusculas[0];
+    nome = maiusculaInicial(original.slice(0, minusculas.length).join(" ")
+      .replace(/\b(ssp|spp)\.?$/, "spp."));
+  }
+  return [nome, ...extras];
+}
+
+/** Nome padronizado de um microrganismo (o primeiro, se o texto tiver mais de um). */
+export function nomeMicrorganismo(raw: string | null | undefined): string {
+  return organismosDoExame(raw)[0];
+}
+
+/** Mesmo que nomeMicrorganismo, para UM nome já separado (nome usado no PR #50). */
 export function nomePadraoOrganismo(raw: string): string {
-  let t = raw.replace(/\s+/g, " ").trim();
-  t = t.replace(/^outros\s*:\s*/i, "").trim() || t;
-  const sigla = t.toUpperCase();
-  if (FENOTIPO_NOME_COMPLETO[sigla]) return FENOTIPO_NOME_COMPLETO[sigla];
-  if (t.includes("(")) return t;
-  const padrao = t.split(/\s\/\s/).map(caixaDeEspecie).join(" / ");
-  return GRAFIA_CORRETA[padrao.toLowerCase()] ?? padrao;
+  return padronizarUm(raw)[0] ?? raw.replace(/\s+/g, " ").trim();
 }
 
 /**
- * Lista de microrganismos de um exame. O Mapeamento de Precaução grava vários
- * num registro só ("ESBL | ERC"); aqui cada um vira um item com nome padrão,
- * sem repetir. Nunca devolve lista vazia.
+ * Lista de microrganismos de um exame, com os nomes padronizados. O Mapeamento
+ * de Precaução grava vários num registro só ("ESBL | ERC"); aqui cada um vira
+ * um item, sem repetir. Nunca devolve lista vazia.
  */
 export function organismosDoExame(raw: string | null | undefined): string[] {
   // Separadores usados para gravar mais de um microrganismo no mesmo exame:
@@ -188,9 +284,7 @@ export function organismosDoExame(raw: string | null | undefined): string[] {
   // porque faz parte de nomes como "ERC / KPC (...)".
   const partes = (raw ?? "")
     .split(/\||\s\+\s|,\s|\sE\s/)
-    .map(p => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .map(nomePadraoOrganismo);
+    .flatMap(p => padronizarUm(p));
   const unicos = [...new Set(partes)];
   return unicos.length ? unicos : [ORGANISMO_DESCONHECIDO];
 }

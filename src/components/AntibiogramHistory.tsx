@@ -21,6 +21,7 @@ import { HistoryPagination, HistoryRowCheckbox, HistorySelectionBar } from "@/co
 import {
   HISTORY_BODY_CLASS, HISTORY_DIALOG_CLASS, HISTORY_SCROLL_LIST_CLASS, toggleInSet, useHistoryPagination,
 } from "@/hooks/useHistoryList";
+import { organismosDoExame } from "@/lib/materialBiologico";
 
 const meses = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -153,8 +154,8 @@ export default function AntibiogramHistory({ onEdit, refreshKey }: Props) {
   }, [records]);
 
   const organismosDisponiveis = useMemo(() => {
-    const s = new Set(records.map(r => r.organism).filter(Boolean) as string[]);
-    return ["Todos", ...Array.from(s).sort()];
+    const s = new Set(records.filter(r => r.organism).flatMap(r => organismosDoExame(r.organism)));
+    return ["Todos", ...Array.from(s).sort((a, b) => a.localeCompare(b, "pt-BR"))];
   }, [records]);
 
   const filtered = useMemo(() => {
@@ -165,7 +166,7 @@ export default function AntibiogramHistory({ onEdit, refreshKey }: Props) {
         const allowed = mesFiltro.map(m => meses.indexOf(m));
         if (!allowed.includes(recMonth)) return false;
       }
-      if (organismoFiltro.length > 0 && !organismoFiltro.includes(r.organism || "")) return false;
+      if (organismoFiltro.length > 0 && !organismosDoExame(r.organism).some(o => organismoFiltro.includes(o))) return false;
       return true;
     });
   }, [records, mesFiltro, anoFiltro, organismoFiltro]);
