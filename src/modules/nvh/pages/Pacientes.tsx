@@ -45,7 +45,7 @@ export default function Pacientes() {
                   <p className="text-xs text-muted-foreground">{[p.prontuario && `pront. ${p.prontuario}`, p.nascimento ? `nasc. ${br(p.nascimento)}` : idadeTexto(p) && `idade ${idadeTexto(p)}`, p.municipio].filter(Boolean).join(" · ") || "Cadastro incompleto"}</p>
                 </div>
                 <div className="flex items-center gap-1 text-sm">
-                  <Button asChild size="sm" variant="ghost"><Link to={`/nvh/sinan?q=${encodeURIComponent(p.nome)}`}>{conta.get(p.id)?.[0] ?? 0} SINAN</Link></Button>
+                  <Button asChild size="sm" variant="ghost"><Link to={`/nvh/fichas?q=${encodeURIComponent(p.nome)}`}>{conta.get(p.id)?.[0] ?? 0} SINAN</Link></Button>
                   <Button asChild size="sm" variant="ghost"><Link to={`/nvh/gal?q=${encodeURIComponent(p.nome)}`}>{conta.get(p.id)?.[1] ?? 0} {conta.get(p.id)?.[1] === 1 ? "exame" : "exames"}</Link></Button>
                   {pode("edit") && <><Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${p.id}`}>Notificar</Link></Button><Button size="sm" variant="outline" onClick={() => setEd(p)}>Editar</Button></>}
                 </div>

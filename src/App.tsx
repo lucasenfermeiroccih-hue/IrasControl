@@ -30,7 +30,7 @@ const DiagModelos = lazyPage(() => import("./modules/situational-diagnosis/pages
 const DiagConfiguracoes = lazyPage(() => import("./modules/situational-diagnosis/pages/Configuracoes.tsx"));
 const NvhPainel = lazyPage(() => import("./modules/nvh/pages/Painel.tsx"));
 const NvhPacientes = lazyPage(() => import("./modules/nvh/pages/Pacientes.tsx"));
-const NvhSinan = lazyPage(() => import("./modules/nvh/pages/Sinan.tsx"));
+const NvhFichasSalvas = lazyPage(() => import("./modules/nvh/pages/FichasSalvas.tsx"));
 const NvhSinanFicha = lazyPage(() => import("./modules/nvh/pages/SinanFicha.tsx"));
 const NvhLivro = lazyPage(() => import("./modules/nvh/pages/Livro.tsx"));
 const NvhGal = lazyPage(() => import("./modules/nvh/pages/Gal.tsx"));
@@ -224,7 +224,8 @@ const App = () => (
               <Route path="/diagnostico-situacional/configuracoes" element={<DiagConfiguracoes />} />
               <Route path="/nvh" element={<NvhPainel />} />
               <Route path="/nvh/pacientes" element={<NvhPacientes />} />
-              <Route path="/nvh/sinan" element={<NvhSinan />} />
+              <Route path="/nvh/sinan" element={<NvhSinanFicha />} />
+              <Route path="/nvh/fichas" element={<NvhFichasSalvas />} />
               <Route path="/nvh/sinan/nova" element={<NvhSinanFicha />} />
               <Route path="/nvh/sinan/:id" element={<NvhSinanFicha />} />
               <Route path="/nvh/livro" element={<NvhLivro key="agravos" livro="agravos" />} />
