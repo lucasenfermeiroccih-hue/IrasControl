@@ -51,7 +51,7 @@ function Corpo() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard3D icon={CalendarDays} matiz={199} rotulo="Notificações na semana" valor={naSemana(s.ano, s.semana)} onClick={() => nav(`/nvh/livro?ano=${s.ano}&se=${s.semana}`)} />
-        <KpiCard3D icon={FileText} matiz={42} rotulo="Fichas por enviar" valor={ativas.filter((n) => n.status === "rascunho" || n.status === "pronta").length} onClick={() => nav("/nvh/sinan")} />
+        <KpiCard3D icon={FileText} matiz={42} rotulo="Fichas por enviar" valor={ativas.filter((n) => n.status === "rascunho" || n.status === "pronta").length} onClick={() => nav("/nvh/fichas")} />
         <KpiCard3D icon={FlaskConical} matiz={262} rotulo="Aguardando resultado" valor={abertas.length} extra={`${abertas.filter((a) => atrasada(a, hoje())).length} há mais de 15 dias`} onClick={() => nav("/nvh/gal?situacao=enviada")} />
         <KpiCard3D icon={AlertTriangle} matiz={0} rotulo="Pendências" valor={itens.length} extra={`${criticas} crítica(s)`} alerta={criticas > 0} onClick={() => nav("/nvh/conferencia")} />
       </div>

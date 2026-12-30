@@ -61,9 +61,10 @@ export function useLista<K extends keyof Tabelas>(nome: K) {
     },
   });
 }
+export const buscarFicha = (hospitalId: string, id: string) => ler<Notificacao | null>(tabela("nvh_notifications").select("*").eq("id", id).eq("hospital_id", hospitalId).maybeSingle());
 export function useFicha(id?: string) {
   const { hospitalId } = useHospitalContext();
-  return useQuery({ queryKey: ["nvh", hospitalId, "ficha", id], enabled: !!id && !!hospitalId, queryFn: () => ler<Notificacao | null>(tabela("nvh_notifications").select("*").eq("id", id).eq("hospital_id", hospitalId).maybeSingle()) });
+  return useQuery({ queryKey: ["nvh", hospitalId, "ficha", id], enabled: !!id && !!hospitalId, queryFn: () => buscarFicha(hospitalId!, id!) });
 }
 export function usePacientes() {
   const q = useLista("nvh_patients");

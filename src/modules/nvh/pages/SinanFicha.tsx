@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Download, RefreshCw, Save, Stamp } from "lucide-react";
+import { Camera, Download, FolderOpen, Printer, RefreshCw, Save, Stamp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { baixar } from "@/modules/situational-diagnosis/lib/xlsx";
 import { gravar, rpc, useAcao, useCarimbo, useConfig, useFicha, useNvh, usePacientes } from "../api";
 import { CamposFicha } from "../components/CamposFicha";
+import { CarimboForm } from "../components/CarimboForm";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
 import { Busca, CampoForm, Falha, Lista, Selo, Texto, Vazio } from "../components/ui";
+import { gerarFicha } from "../lib/fichaPdf";
+import { imprimirPdf } from "../lib/imprimir";
 import { DETECCAO, STATUS_ROTULO, STATUS_TOM } from "../lib/listas";
 import { hoje, nomeSemana, semanaDe } from "../lib/semana";
-import { carregarDesenho, completar, faltando, fichaPorId, FICHAS, normalizar, PRAZO_ROTULO, preencherComuns } from "../lib/sinan";
-import type { Desenho, Notificacao, Respostas } from "../types";
+import { carregarDesenho, completar, faltando, fichaPorId, FICHAS, PRAZO_ROTULO, preencherComuns } from "../lib/sinan";
+import type { Notificacao, Respostas } from "../types";
 
 type Form = Pick<Notificacao, "patient_id" | "agravo_id" | "data_notificacao" | "data_sintomas" | "detectado_em" | "detectado_como" | "setor" | "numero_sinan" | "recibo" | "status" | "observacoes" | "cancelada_motivo" | "ccih" | "ccih_nota" | "prazo">;
 const novoForm = (paciente: string | null, agravo: string): Form => ({
@@ -31,7 +35,7 @@ export default function SinanFicha() {
   const atual = id ? ficha.data ?? undefined : undefined;
   if (id && ficha.isError) return <NvhShell titulo="Ficha do SINAN"><Falha erro={ficha.error as Error} tentar={() => ficha.refetch()} /></NvhShell>;
   if (id && ficha.data === undefined) return <NvhShell titulo="Ficha do SINAN"><Carregando /></NvhShell>;
-  if (id && !atual) return <NvhShell titulo="Ficha do SINAN"><Vazio titulo="Ficha não encontrada"><Button asChild variant="outline"><Link to="/nvh/sinan">Voltar</Link></Button></Vazio></NvhShell>;
+  if (id && !atual) return <NvhShell titulo="Ficha do SINAN"><Vazio titulo="Ficha não encontrada"><Button asChild variant="outline"><Link to="/nvh/fichas">Voltar</Link></Button></Vazio></NvhShell>;
   return <Editor key={id ?? "nova"} atual={atual} />;
 }
 
@@ -71,8 +75,15 @@ function Editor({ atual }: { atual?: Notificacao }) {
   useEffect(() => {
     if (!sujo) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    // trocar de aba no menu também perderia o que foi digitado
+    const link = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || e.ctrlKey || e.metaKey || e.shiftKey || a.origin !== window.location.origin) return;
+      if (!window.confirm("Esta ficha tem mudanças não salvas. Sair e perder o que foi digitado?")) { e.preventDefault(); e.stopPropagation(); }
+    };
     window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
+    document.addEventListener("click", link, true);
+    return () => { window.removeEventListener("beforeunload", h); document.removeEventListener("click", link, true); };
   }, [sujo]);
 
   const salvar = useAcao(async (extra: Partial<Form>) => {
@@ -92,20 +103,27 @@ function Editor({ atual }: { atual?: Notificacao }) {
     },
   });
   const carimbar = useAcao((remover: boolean) => rpc("nvh_stamp", { p_id: atual!.id, p_remover: remover }), (_r) => "Carimbo atualizado");
-  const pdf = useAcao(async () => {
-    const { baixarFichaOficial, preencherPdf } = await import("../lib/sinanPdf");
-    const bytes = await preencherPdf({ pdf: await baixarFichaOficial(ficha!.arquivo), desenho: d as Desenho, respostas: r, observacoes: f.observacoes, carimbo: sujo ? null : atual?.carimbo, unidade: config?.unidade });
-    baixar(bytes, `SINAN-${ficha!.id}-${normalizar(paciente?.nome ?? "sem-paciente").replace(/[^a-z0-9]+/g, "-")}-${f.data_notificacao}.pdf`, "application/pdf");
+  const [fotoAberta, setFotoAberta] = useState(false);
+  // o carimbo vale para o que está guardado: salva antes, se algo mudou
+  const assinar = () => (sujo ? gravarFicha({}, () => carimbar.mutate(false)) : carimbar.mutate(false));
+  const pdf = useAcao(async (imprimir: boolean) => {
+    const { bytes, nome } = await gerarFicha({ agravo_id: ficha!.id, arquivo: ficha!.arquivo, respostas: r, observacoes: f.observacoes, carimbo: sujo ? null : atual?.carimbo ?? null, data_notificacao: f.data_notificacao }, paciente?.nome, config?.unidade);
+    if (!imprimir) baixar(bytes, nome, "application/pdf");
+    else if (await imprimirPdf(bytes, nome) === "baixado") toast.info("O PDF foi baixado: abra-o para imprimir");
   });
   const falta = d ? faltando(d, r) : [];
-  const semana = f.data_notificacao ? semanaDe(f.data_sintomas || f.data_notificacao) : null;
+  const saidas = <>
+    <Button variant="outline" disabled={!d || pdf.isPending} onClick={() => pdf.mutate(false)}><Download className="mr-1 h-4 w-4" />PDF</Button>
+    <Button variant="outline" disabled={!d || pdf.isPending} onClick={() => pdf.mutate(true)}><Printer className="mr-1 h-4 w-4" />Imprimir</Button>
+    {!trava && <Button disabled={!ficha || !d || salvar.isPending} onClick={() => gravarFicha()}><Save className="mr-1 h-4 w-4" />Salvar</Button>}
+  </>;
+  const semana = f.data_notificacao ? semanaDe(f.data_notificacao) : null;
 
   return (
     <NvhShell titulo={ficha?.nome ?? "Nova ficha do SINAN"} descricao={ficha ? `${ficha.cid ? `CID ${ficha.cid} · ` : ""}Notificação ${PRAZO_ROTULO[f.prazo].toLowerCase()}${semana ? ` · ${nomeSemana(semana)}` : ""}` : "Escolha o agravo e o paciente"}
       acoes={<>
-        <Button asChild variant="ghost"><Link to="/nvh/sinan"><ArrowLeft className="mr-1 h-4 w-4" />Fichas</Link></Button>
-        <Button variant="outline" disabled={!d || pdf.isPending} onClick={() => pdf.mutate(undefined as never)}><Download className="mr-1 h-4 w-4" />PDF</Button>
-        {!trava && <Button disabled={!ficha || !d || salvar.isPending} onClick={() => gravarFicha()}><Save className="mr-1 h-4 w-4" />Salvar</Button>}
+        <Button asChild variant="ghost"><Link to="/nvh/fichas"><FolderOpen className="mr-1 h-4 w-4" />Fichas salvas</Link></Button>
+        {saidas}
       </>}>
       <section className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-6">
         <CampoForm rotulo="Ficha do SINAN *" className="sm:col-span-3" dica={atual ? "Para trocar de agravo, cancele esta e abra outra ficha" : undefined}>
@@ -115,8 +133,8 @@ function Editor({ atual }: { atual?: Notificacao }) {
           }} opcoes={FICHAS.map((x) => ({ valor: x.id, rotulo: x.nome, detalhe: `${x.cid ? `CID ${x.cid} · ` : ""}${x.grupo} · ${PRAZO_ROTULO[x.prazo]}` }))} />
         </CampoForm>
         <CampoForm rotulo="Paciente *" className="sm:col-span-3"><SeletorPaciente disabled={trava} valor={f.patient_id} onChange={(v) => set("patient_id", v)} /></CampoForm>
-        <CampoForm rotulo="Data da notificação *" className="sm:col-span-2" para="n-data"><Texto id="n-data" tipo="date" valor={f.data_notificacao} disabled={trava} onChange={(v) => v && set("data_notificacao", v)} /></CampoForm>
-        <CampoForm rotulo={d?.campos.find((c) => c.comum === "data_sintomas")?.rotulo ?? "Data dos primeiros sintomas"} className="sm:col-span-2" para="n-sint" dica="Define a semana epidemiológica"><Texto id="n-sint" tipo="date" valor={f.data_sintomas} disabled={trava} onChange={(v) => set("data_sintomas", v || null)} /></CampoForm>
+        <CampoForm rotulo="Data da notificação *" className="sm:col-span-2" para="n-data" dica="Define a semana epidemiológica"><Texto id="n-data" tipo="date" valor={f.data_notificacao} disabled={trava} onChange={(v) => v && set("data_notificacao", v)} /></CampoForm>
+        <CampoForm rotulo={d?.campos.find((c) => c.comum === "data_sintomas")?.rotulo ?? "Data dos primeiros sintomas"} className="sm:col-span-2" para="n-sint"><Texto id="n-sint" tipo="date" valor={f.data_sintomas} disabled={trava} onChange={(v) => set("data_sintomas", v || null)} /></CampoForm>
         <CampoForm rotulo="Prazo" className="sm:col-span-2" para="n-prazo" dica="Confirme na lista nacional vigente"><Lista id="n-prazo" valor={f.prazo} opcoes={Object.entries(PRAZO_ROTULO)} disabled={trava} onChange={(v) => v && set("prazo", v as Form["prazo"])} /></CampoForm>
         <CampoForm rotulo="Detectado em" className="sm:col-span-2" para="n-det" dica="O prazo conta da suspeita"><Texto id="n-det" tipo="datetime-local" valor={localDe(f.detectado_em)} disabled={trava} onChange={(v) => v && set("detectado_em", new Date(v).toISOString())} /></CampoForm>
         <CampoForm rotulo="Como foi detectado" className="sm:col-span-2" para="n-como"><Lista id="n-como" valor={f.detectado_como} opcoes={DETECCAO.map((x) => [x, x] as [string, string])} disabled={trava} onChange={(v) => set("detectado_como", v || null)} /></CampoForm>
@@ -142,9 +160,13 @@ function Editor({ atual }: { atual?: Notificacao }) {
               {atual?.carimbo ? <Selo tom="verde">Carimbada por {atual.carimbo.nome}</Selo> : <Selo tom="cinza">Sem carimbo</Selo>}
               {!trava && atual && (atual.carimbo
                 ? <Button size="sm" variant="ghost" disabled={carimbar.isPending} onClick={() => carimbar.mutate(true)}>Retirar carimbo</Button>
-                : carimbo ? <Button size="sm" variant="outline" disabled={sujo || carimbar.isPending} title={sujo ? "Salve antes de carimbar" : undefined} onClick={() => carimbar.mutate(false)}><Stamp className="mr-1 h-4 w-4" />Carimbar com o meu</Button>
-                  : <Button asChild size="sm" variant="outline"><Link to="/nvh/configuracoes"><Stamp className="mr-1 h-4 w-4" />Cadastrar meu carimbo</Link></Button>)}
+                : <>
+                  {carimbo && <Button size="sm" variant="outline" disabled={salvar.isPending || carimbar.isPending} onClick={assinar}><Stamp className="mr-1 h-4 w-4" />Carimbar com o meu</Button>}
+                  <Button size="sm" variant="outline" disabled={salvar.isPending || carimbar.isPending} onClick={() => setFotoAberta(true)}><Camera className="mr-1 h-4 w-4" />{carimbo ? "Nova foto do carimbo" : "Fotografar meu carimbo"}</Button>
+                </>)}
+              {!trava && !atual && <span className="text-xs text-muted-foreground">Salve a ficha para carimbar</span>}
             </div>
+            {atual?.carimbo?.imagem && <img src={atual.carimbo.imagem} alt={`Carimbo de ${atual.carimbo.nome}`} className="max-h-24 max-w-full rounded border bg-white p-2 sm:col-span-6" />}
             <CampoForm rotulo="Situação" className="sm:col-span-2" para="n-st"><Lista id="n-st" valor={f.status} opcoes={Object.entries(STATUS_ROTULO)} disabled={trava} onChange={(v) => v && set("status", v as Form["status"])} /></CampoForm>
             <CampoForm rotulo="Nº do SINAN" className="sm:col-span-2" para="n-num"><Texto id="n-num" valor={f.numero_sinan} disabled={trava} onChange={(v) => set("numero_sinan", v || null)} /></CampoForm>
             <CampoForm rotulo="Recebido por / protocolo" className="sm:col-span-2" para="n-rec"><Texto id="n-rec" valor={f.recibo} disabled={trava} onChange={(v) => set("recibo", v || null)} /></CampoForm>
@@ -152,6 +174,20 @@ function Editor({ atual }: { atual?: Notificacao }) {
             <label className="flex items-center gap-2 text-sm sm:col-span-6"><Checkbox checked={f.ccih} disabled={trava} onCheckedChange={(v) => set("ccih", v === true)} />Compartilhar o caso com a CCIH (nome, setor, agravo e recado)</label>
             {f.ccih && <CampoForm rotulo="Recado para a CCIH" className="sm:col-span-6" para="n-ccih"><Texto id="n-ccih" valor={f.ccih_nota} disabled={trava} placeholder="Ex.: precaução por gotículas, aguardando PCR" onChange={(v) => set("ccih_nota", v || null)} /></CampoForm>}
           </section>
+          {/* folga no celular: o aviso de "Ficha salva" não cobre os botões */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pb-32 sm:pb-0">
+            {sujo && !trava && <p className="mr-auto text-sm text-muted-foreground">Há mudanças não salvas{atual?.carimbo ? ". O carimbo só sai na ficha salva" : ""}</p>}
+            {saidas}
+          </div>
+          <Dialog open={fotoAberta} onOpenChange={setFotoAberta}>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Carimbo para assinar a ficha</DialogTitle>
+                <DialogDescription>Fica guardado como o seu carimbo para as próximas fichas. As já carimbadas não mudam.</DialogDescription>
+              </DialogHeader>
+              <CarimboForm atual={carimbo} botao="Salvar e carimbar esta ficha" aoSalvar={() => { setFotoAberta(false); assinar(); }} />
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </NvhShell>

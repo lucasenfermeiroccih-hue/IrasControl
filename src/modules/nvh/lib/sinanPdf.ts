@@ -116,7 +116,9 @@ export async function preencherPdf(e: EntradaPdf): Promise<Uint8Array> {
       if (k.unidade && e.unidade) escrever(p, e.unidade, k.unidade[0], k.unidade[1] + 11, 330, 8);
       if (k.nome) escrever(p, e.carimbo.nome, k.nome[0], k.nome[1] + 11, (k.funcao?.[0] ?? W) - k.nome[0] - 8, 8);
       if (k.funcao) escrever(p, linha2, k.funcao[0], k.funcao[1] + 11, (k.assinatura[0] > k.funcao[0] ? k.assinatura[0] : W - 30) - k.funcao[0] - 8, 7.5);
-      bloco(k.assinatura[0], k.assinatura[1] + 18, Math.min(150, W - k.assinatura[0] - 34), 22);
+      // a foto passa um pouco do quadro, como um carimbo de verdade: em 22 pontos não se lê
+      const y = k.assinatura[1], larg = Math.min(150, W - k.assinatura[0] - (img ? 22 : 34));
+      if (img) bloco(k.assinatura[0], Math.min(y + 22, H - 6), larg, 34); else bloco(k.assinatura[0], y + 18, larg, 22);
     } else bloco(W - 200, H - 4, 170, 20); // ficha sem quadro de assinatura: rodapé
   }
   doc.setTitle("Ficha SINAN");
