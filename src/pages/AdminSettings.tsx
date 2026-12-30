@@ -27,6 +27,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
+import { translateAuthError } from "@/lib/authErrors";
 
 // ─── Types ───
 
@@ -214,7 +215,7 @@ export default function AdminSettings() {
       body: { action: "update", user_id: editUserTarget.user_id, hospital_id: hospitalId, full_name: editUserForm.full_name, phone: editUserForm.phone || null, role: editUserForm.role || undefined, password: editUserForm.password || undefined },
     });
     setEditUserSaving(false);
-    if (error || data?.error) { toast.error("Erro ao atualizar: " + (data?.error || error?.message)); return; }
+    if (error || data?.error) { toast.error("Erro ao atualizar: " + translateAuthError(data?.error || error?.message || "")); return; }
     toast.success("Usuário atualizado!");
     setEditUserTarget(null);
     loadUsers();

@@ -2,10 +2,13 @@ const AUTH_ERROR_MAP: Record<string, string> = {
   "Invalid login credentials": "E-mail ou senha incorretos.",
   "Email not confirmed": "E-mail ainda não confirmado. Verifique sua caixa de entrada.",
   "User already registered": "Este e-mail já está cadastrado.",
-  "Password should be at least 6 characters": "A senha deve ter pelo menos 8 caracteres.",
+  "A user with this email address has already been registered": "Este e-mail já está cadastrado.",
+  "Password should be at least 6 characters": "A senha deve ter pelo menos 6 caracteres.",
   "Password should be at least 8 characters": "A senha deve ter pelo menos 8 caracteres.",
   "Password is known to be weak and easy to guess, please choose a different one":
-    "Senha muito comum ou fraca. Escolha uma senha mais segura (misture letras, números e símbolos).",
+    "Esta senha é muito comum e já apareceu em vazamentos de dados na internet, por isso o sistema não aceita. " +
+    "Escolha outra com pelo menos 8 caracteres, misturando letras, números e um símbolo (ex.: Ccih-Plantao#2027), " +
+    "sem usar 123456, \"senha\" ou o nome do hospital.",
   "For security purposes, you can only request this after":
     "Por segurança, aguarde alguns segundos antes de tentar novamente.",
   "Unable to validate email address: invalid format":

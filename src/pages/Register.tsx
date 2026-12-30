@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { translateAuthError } from "@/lib/authErrors";
 
 const brazilianStates = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA",
@@ -81,7 +82,7 @@ export default function Register() {
     setLoading(false);
 
     if (error || data?.error) {
-      toast.error(data?.error || error?.message || "Erro ao realizar cadastro");
+      toast.error(translateAuthError(data?.error || error?.message || "") || "Erro ao realizar cadastro");
       return;
     }
 

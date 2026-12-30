@@ -26,6 +26,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthReady } from "@/hooks/useAuthReady";
+import { translateAuthError } from "@/lib/authErrors";
 const ROLE_LABELS: Record<string, string> = {
   hospital_admin: "Administrador",
   nurse_ccih: "Enfermeiro(a) CCIH",
@@ -204,11 +205,11 @@ export default function HospitalUsers() {
     });
     setCreating(false);
     if (error) {
-      toast.error("Erro ao criar usuário: " + error.message);
+      toast.error("Erro ao criar usuário: " + translateAuthError(error.message));
       return;
     }
     if (data && !data.success) {
-      toast.error(data.error || "Erro desconhecido ao criar usuário");
+      toast.error(data.error ? translateAuthError(data.error) : "Erro desconhecido ao criar usuário");
       return;
     }
     toast.success("Usuário criado com sucesso!");
@@ -254,7 +255,7 @@ export default function HospitalUsers() {
     });
     setEditing(false);
     if (error || data?.error) {
-      toast.error("Erro ao atualizar: " + (data?.error || error?.message));
+      toast.error("Erro ao atualizar: " + translateAuthError(data?.error || error?.message || ""));
       return;
     }
     toast.success("Usuário atualizado!");
