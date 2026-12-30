@@ -1,6 +1,6 @@
 /** Peças pequenas usadas em todas as telas do NVH. */
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronsUpDown, Inbox } from "lucide-react";
+import { Check, ChevronsUpDown, FileSpreadsheet, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
@@ -98,4 +98,12 @@ export const VOLTA_LISTA = 200;
 export function useParcial<T>(itens: T[]) {
   const [n, setN] = useState(VOLTA_LISTA);
   return { visiveis: itens.slice(0, n), mais: itens.length > n ? <Button variant="ghost" className="w-full" onClick={() => setN(n + VOLTA_LISTA)}>Mostrar mais ({itens.length - n})</Button> : null };
+}
+export function EscolherXlsx({ nome, onArquivo, disabled }: { nome?: string; onArquivo: (f?: File) => void; disabled?: boolean }) {
+  return (
+    <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-4 text-sm hover:bg-accent/50 focus-within:ring-2 focus-within:ring-ring", disabled && "pointer-events-none opacity-60")}>
+      <FileSpreadsheet className="h-6 w-6 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{nome || "Escolher a planilha (.xlsx)"}</span>
+      <input type="file" className="sr-only" disabled={disabled} accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { onArquivo(e.target.files?.[0]); e.target.value = ""; }} />
+    </label>
+  );
 }

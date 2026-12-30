@@ -32,7 +32,8 @@ export const PERGUNTAS: Pergunta[] = [
 const cod = (lista: [string, string][], nome?: string | null) => (nome ? lista.find(([, r]) => normalizar(r) === normalizar(nome))?.[0] : undefined);
 const data = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join(".") : undefined);
 
-export function linkSivs(t: Pick<Transito, "dados" | "ocorrencia" | "atendimento">, p: Paciente, c: Config | null, quem?: { nome: string; funcao: string } | null, hojeIso?: string): string {
+/** Todas as respostas do formulário estadual, pelo código da pergunta (usadas no link e no PDF). */
+export function respostasSivs(t: Pick<Transito, "dados" | "ocorrencia" | "atendimento">, p: Paciente, c: Config | null, quem?: { nome: string; funcao: string } | null, hojeIso?: string): Record<string, string | undefined> {
   const idade = p.nascimento ? idadeEm(p.nascimento, t.atendimento) : p.idade != null ? { valor: p.idade, unidade: p.idade_unidade ?? "4" } : null;
   const gest = p.gestante ? (["1", "2", "3", "4"].includes(p.gestante) ? "AO01" : { "5": "AO02", "6": "AO03", "9": "AO04" }[p.gestante]) : p.sexo === "M" ? "AO03" : undefined;
   const unidade = c?.unidade ?? undefined;
@@ -56,5 +57,12 @@ export function linkSivs(t: Pick<Transito, "dados" | "ocorrencia" | "atendimento
     else v[perg.cod] = r;
     if (r === "-oth-" && t.dados[`${perg.cod}other`]) v[`${perg.cod}other`] = t.dados[`${perg.cod}other`];
   }
-  return BASE + Object.entries(v).filter(([, x]) => x).map(([k, x]) => `&293278X${k}=${encodeURIComponent(x!)}`).join("");
+  return v;
 }
+export function linkSivs(...a: Parameters<typeof respostasSivs>): string {
+  return BASE + Object.entries(respostasSivs(...a)).filter(([, x]) => x).map(([k, x]) => `&293278X${k}=${encodeURIComponent(x!)}`).join("");
+}
+/** Número da opção no papel ("08- Traumatismo…" = 8); sem número, o próprio código. */
+export const numeroDaOpcao = (pergunta: string, codigo: string) => { const r = O[pergunta.slice(4)]?.find(([c]) => c === codigo)?.[1]; const m = r && /^(\d+)-/.exec(r); return m ? String(Number(m[1])) : codigo; };
+export const nomeDaOpcao = (pergunta: string, codigo?: string) => (pergunta.endsWith("2584") || pergunta.endsWith("2565") || pergunta.endsWith("2485") ? O.municipios : O[pergunta.slice(4)])?.find(([c]) => c === codigo)?.[1];
+export const ufDoCodigo = (codigo?: string) => O.uf.find(([c]) => c === codigo)?.[1];

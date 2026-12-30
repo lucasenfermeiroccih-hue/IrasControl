@@ -1,5 +1,5 @@
 /** Regras de conferência: o que está pendente ou não bate. */
-import type { Amostra, Antirrabico, Notificacao, Paciente, SemanaFechada, Tarefa, Transito } from "../types";
+import type { Amostra, Antirrabico, FichaResumo, Paciente, SemanaFechada, Tarefa, Transito } from "../types";
 import { proximaDose } from "./antirrabico";
 import { atrasada, DIAS_SEM_RESULTADO, situacao } from "./gal";
 import { br, diasEntre, nomeSemana, semanaDe, somaDias } from "./semana";
@@ -8,7 +8,7 @@ import { normalizar } from "./sinan";
 export type Nivel = "critico" | "atencao" | "revisar";
 export interface Pendencia { id: string; nivel: Nivel; area: string; titulo: string; detalhe: string; para: string }
 export interface Dados {
-  pacientes: Paciente[]; notificacoes: Notificacao[]; amostras: Amostra[]; transito: Transito[]; antirrabico: Antirrabico[];
+  pacientes: Paciente[]; notificacoes: FichaResumo[]; amostras: Amostra[]; transito: Transito[]; antirrabico: Antirrabico[];
   semanas: SemanaFechada[]; tarefas: Tarefa[];
 }
 export const HORAS_IMEDIATA = 4;
@@ -27,7 +27,7 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
       if (n.prazo === "imediato" && h >= HORAS_IMEDIATA) add("critico", "SINAN", n.id, `Imediata sem envio há ${h} h`, quem, para);
       else if (n.prazo !== "imediato" && h >= 48) add("atencao", "SINAN", n.id, "Ficha sem envio há mais de 48 h", quem, para);
     }
-    if (n.status === "pronta" && !n.carimbo) add("atencao", "SINAN", n.id, "Ficha pronta sem carimbo", quem, para);
+    if (n.status === "pronta" && !n.carimbo_nome) add("atencao", "SINAN", n.id, "Ficha pronta sem carimbo", quem, para);
     if (n.status === "enviada" && !n.recibo) add("revisar", "SINAN", n.id, "Enviada sem comprovante de recebimento", quem, para);
     if (!n.patient_id && !/surto|epizo|tracoma/.test(n.arquivo)) add("atencao", "SINAN", n.id, "Ficha sem paciente", quem, para);
     if (n.data_sintomas && n.data_sintomas > n.data_notificacao) add("critico", "SINAN", n.id, "Data do caso depois da notificação", `${quem} · ${br(n.data_sintomas)} > ${br(n.data_notificacao)}`, para);
@@ -36,7 +36,7 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
     if (f && n.created_at > f.fechada_em) add("atencao", "Semanas", n.id, "Notificação entrou depois da semana fechada", `${quem} · ${nomeSemana({ ano: n.epi_year, semana: n.epi_week })}`, para);
   }
   // mesma pessoa, mesmo agravo, em até 30 dias
-  const grupos = new Map<string, Notificacao[]>();
+  const grupos = new Map<string, FichaResumo[]>();
   for (const n of d.notificacoes) if (n.status !== "cancelada" && n.patient_id) grupos.set(`${n.patient_id}|${n.agravo_id}`, [...(grupos.get(`${n.patient_id}|${n.agravo_id}`) ?? []), n]);
   for (const g of grupos.values()) {
     g.sort((a, b) => a.data_notificacao.localeCompare(b.data_notificacao));
@@ -81,7 +81,10 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
   for (let k = 1; inicioUso && k <= 4; k++) {
     const s = semanaDe(somaDias(hoje, -7 * k));
     if (s.fim < inicioUso) break;
-    if (!d.semanas.some((x) => x.epi_year === s.ano && x.epi_week === s.semana)) add(k > 1 ? "critico" : "atencao", "Semanas", `${s.ano}-${s.semana}`, "Semana não fechada", `${nomeSemana(s)} · ${br(s.inicio)} a ${br(s.fim)}`, "/nvh/semanas");
+    const w = d.semanas.find((x) => x.epi_year === s.ano && x.epi_week === s.semana);
+    const falta = w && [!w.municipio_em && "Município", !w.estado_em && "Estado"].filter(Boolean).join(" e ");
+    if (falta) add("atencao", "Semanas", `${s.ano}-${s.semana}`, `Semana fechada, falta enviar: ${falta}`, nomeSemana(s), "/nvh/semanas");
+    if (!w) add(k > 1 ? "critico" : "atencao", "Semanas", `${s.ano}-${s.semana}`, "Semana não fechada", `${nomeSemana(s)} · ${br(s.inicio)} a ${br(s.fim)}`, "/nvh/semanas");
   }
   const ordem = { critico: 0, atencao: 1, revisar: 2 };
   return out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ExternalLink, Plus } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { baixar } from "@/modules/situational-diagnosis/lib/xlsx";
+import { ExternalLink, FileDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { gravar, useAcao, useCarimbo, useConfig, useLista, useNvh, usePacientes } from "../api";
@@ -9,6 +10,8 @@ import { SeletorPaciente } from "../components/PacienteDialog";
 import { CampoForm, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
 import { br, hoje } from "../lib/semana";
 import { linkSivs, PERGUNTAS } from "../lib/sivs";
+import { baixarFichaTransito, preencherTransito } from "../lib/transitoPdf";
+import { normalizar } from "../lib/sinan";
 import type { Transito as T } from "../types";
 
 export default function Transito() {
@@ -17,14 +20,21 @@ export default function Transito() {
   const { mapa } = usePacientes();
   const { data: config } = useConfig();
   const { data: carimbo } = useCarimbo();
-  const [ed, setEd] = useState<T | null | undefined>();
+  const loc = useLocation();
+  const [vindo, setVindo] = useState(loc.state as Vindo | null); // acidente aberto a partir do livro
+  const [ed, setEd] = useState<T | null | undefined>(vindo ? null : undefined);
+  const pdf = useAcao(async (t: T) => {
+    const p = mapa.get(t.patient_id);
+    if (!p) throw new Error("O paciente deste acidente não foi encontrado.");
+    baixar(await preencherTransito({ pdf: await baixarFichaTransito(), acidente: t, paciente: p, config: config ?? null, carimbo, hoje: hoje() }), `transito-${normalizar(p.nome).replace(/[^a-z0-9]+/g, "-")}-${t.ocorrencia}.pdf`, "application/pdf");
+  });
   const [abrir, setAbrir] = useState<T | null>(null);
   const [numero, setNumero] = useState("");
   const enviado = useAcao((t: T) => gravar("nvh_traffic", hospitalId!, { enviado_em: new Date().toISOString(), numero_estado: numero.trim() || null }, t.id), "Envio ao estado registrado");
   const { visiveis, mais } = useParcial(lista.data ?? []);
   const pa = abrir ? mapa.get(abrir.patient_id) : undefined;
   return (
-    <NvhShell titulo="Trauma e trânsito" descricao="Digite uma vez: o formulário estadual abre preenchido e o SINAN sai do mesmo cadastro" acoes={pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo acidente</Button>}>
+    <NvhShell titulo="Ficha de trânsito" descricao="Digite uma vez: saem o formulário estadual preenchido, a ficha em PDF e o SINAN" acoes={pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo acidente</Button>}>
       {lista.isError ? <Falha erro={lista.error as Error} tentar={() => lista.refetch()} /> : lista.isLoading ? <Carregando /> : !visiveis.length ? <Vazio titulo="Nenhum acidente registrado" /> : (
         <ul className="divide-y rounded-xl border bg-card">
           {visiveis.map((t) => (
@@ -35,6 +45,9 @@ export default function Transito() {
                 {pode("edit") && <>
                   <Button size="sm" variant="outline" onClick={() => setEd(t)}>Editar</Button>
                   <Button size="sm" variant="outline" onClick={() => { setNumero(t.numero_estado ?? ""); setAbrir(t); }}><ExternalLink className="mr-1 h-3.5 w-3.5" />Formulário do estado</Button>
+                </>}
+                <Button size="sm" variant="outline" disabled={pdf.isPending} onClick={() => pdf.mutate(t)}><FileDown className="mr-1 h-3.5 w-3.5" />Ficha em PDF</Button>
+                {pode("edit") && <>
                   <Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${t.patient_id}&agravo=${t.dados["185X2587"] === "AO01" ? "drt-acidente-de-trabalho-grave" : "notificacoes&nome=Acidente%20de%20transporte%20terrestre"}`}>SINAN</Link></Button>
                 </>}
               </div>
@@ -43,7 +56,7 @@ export default function Transito() {
         </ul>
       )}
       {mais}
-      {ed !== undefined && <AcidenteDialog acidente={ed} onFechar={() => setEd(undefined)} />}
+      {ed !== undefined && <AcidenteDialog acidente={ed} vindo={vindo} onFechar={() => { setEd(undefined); if (vindo) { setVindo(null); window.history.replaceState({}, ""); } }} />}
       <Dialog open={!!abrir} onOpenChange={(a) => !a && setAbrir(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Enviar ao formulário estadual</DialogTitle>
@@ -58,12 +71,13 @@ export default function Transito() {
   );
 }
 
-function AcidenteDialog({ acidente, onFechar }: { acidente: T | null; onFechar: () => void }) {
+interface Vindo { paciente: string; data: string; atendimento: string; dados: Record<string, string> }
+function AcidenteDialog({ acidente, vindo, onFechar }: { acidente: T | null; vindo: Vindo | null; onFechar: () => void }) {
   const { hospitalId } = useNvh();
-  const [pid, setPid] = useState<string | null>(acidente?.patient_id ?? null);
-  const [oc, setOc] = useState(acidente?.ocorrencia ?? hoje());
-  const [at, setAt] = useState(acidente?.atendimento ?? hoje());
-  const [d, setD] = useState<Record<string, string>>(acidente?.dados ?? {});
+  const [pid, setPid] = useState<string | null>(acidente?.patient_id ?? vindo?.paciente ?? null);
+  const [oc, setOc] = useState(acidente?.ocorrencia ?? vindo?.data ?? hoje());
+  const [at, setAt] = useState(acidente?.atendimento ?? vindo?.atendimento ?? hoje());
+  const [d, setD] = useState<Record<string, string>>(acidente?.dados ?? vindo?.dados ?? {});
   const set = (k: string, v: string) => setD((a) => { const n = { ...a }; if (v) n[k] = v; else delete n[k]; return n; });
   const salvar = useAcao(() => gravar("nvh_traffic", hospitalId!, { patient_id: pid!, ocorrencia: oc, atendimento: at, dados: d }, acidente?.id), "Acidente salvo");
   return (

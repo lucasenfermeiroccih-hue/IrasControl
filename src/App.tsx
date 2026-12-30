@@ -32,6 +32,7 @@ const NvhPainel = lazyPage(() => import("./modules/nvh/pages/Painel.tsx"));
 const NvhPacientes = lazyPage(() => import("./modules/nvh/pages/Pacientes.tsx"));
 const NvhSinan = lazyPage(() => import("./modules/nvh/pages/Sinan.tsx"));
 const NvhSinanFicha = lazyPage(() => import("./modules/nvh/pages/SinanFicha.tsx"));
+const NvhLivro = lazyPage(() => import("./modules/nvh/pages/Livro.tsx"));
 const NvhGal = lazyPage(() => import("./modules/nvh/pages/Gal.tsx"));
 const NvhTransito = lazyPage(() => import("./modules/nvh/pages/Transito.tsx"));
 const NvhAntirrabicoPage = lazyPage(() => import("./modules/nvh/pages/AntirrabicoPage.tsx"));
@@ -226,6 +227,8 @@ const App = () => (
               <Route path="/nvh/sinan" element={<NvhSinan />} />
               <Route path="/nvh/sinan/nova" element={<NvhSinanFicha />} />
               <Route path="/nvh/sinan/:id" element={<NvhSinanFicha />} />
+              <Route path="/nvh/livro" element={<NvhLivro key="agravos" livro="agravos" />} />
+              <Route path="/nvh/trauma" element={<NvhLivro key="trauma" livro="trauma" />} />
               <Route path="/nvh/gal" element={<NvhGal />} />
               <Route path="/nvh/transito" element={<NvhTransito />} />
               <Route path="/nvh/antirrabico" element={<NvhAntirrabicoPage />} />

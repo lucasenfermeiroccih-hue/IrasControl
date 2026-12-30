@@ -8,12 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { baixar, criarXlsx } from "@/modules/situational-diagnosis/lib/xlsx";
-import { gravar, useAcao, useConfig, useLista, useNvh, usePacientes } from "../api";
+import { gravar, gravarVarios, useAcao, useConfig, useLista, useNvh, usePacientes } from "../api";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
-import { CampoForm, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
-import { atrasada, COLUNAS, criarCsv, EXAMES, idadeTexto, lerColado, linhaPlanilha, REJEICOES, situacao, SITUACAO, type LinhaColada, type Situacao } from "../lib/gal";
+import { CampoForm, EscolherXlsx, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
+import { atrasada, colarDoXlsx, COLUNAS, criarCsv, EXAMES, idadeTexto, lerColado, linhaPlanilha, REJEICOES, situacao, SITUACAO, type LinhaColada, type Situacao } from "../lib/gal";
 import { exportarPdf } from "../lib/pdf";
+import { abrirXlsx } from "../lib/planilha";
 import { br, hoje, idadeEm } from "../lib/semana";
 import { normalizar } from "../lib/sinan";
 import type { Amostra, Paciente } from "../types";
@@ -61,14 +62,14 @@ export default function Gal() {
             <DropdownMenuItem onClick={() => expPdf.mutate(undefined as never)}>PDF</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        {pode("edit") && <><Button variant="outline" onClick={() => setColar(true)}><ClipboardPaste className="mr-1 h-4 w-4" />Colar planilha</Button><Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Nova amostra</Button></>}
+        {pode("edit") && <><Button variant="outline" onClick={() => setColar(true)}><ClipboardPaste className="mr-1 h-4 w-4" />Importar planilha</Button><Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Nova amostra</Button></>}
       </>}>
       <div className="grid gap-2 sm:grid-cols-[1fr_14rem_14rem]">
         <Input aria-label="Buscar amostra" placeholder="Buscar por paciente, nº do GAL, exame ou resultado" value={q} onChange={(e) => filtro("q", e.target.value)} />
         <Lista valor={st} vazio="Todas (menos canceladas)" opcoes={[...Object.entries(SITUACAO), ["atrasada", "Sem resultado há mais de 15 dias"]] as [string, string][]} onChange={(v) => filtro("situacao", v)} />
         <Lista valor={ex} vazio="Todos os exames" opcoes={[...new Set((ams.data ?? []).map((a) => a.exame))].sort().map((e) => [e, e] as [string, string])} onChange={(v) => filtro("exame", v)} />
       </div>
-      {ams.isError ? <Falha erro={ams.error as Error} tentar={() => ams.refetch()} /> : ams.isLoading ? <Carregando /> : lista.length === 0 ? <Vazio titulo="Nenhuma amostra" texto="Registre uma amostra ou cole as linhas da planilha que o núcleo já usa." /> : (
+      {ams.isError ? <Falha erro={ams.error as Error} tentar={() => ams.refetch()} /> : ams.isLoading ? <Carregando /> : lista.length === 0 ? <Vazio titulo="Nenhuma amostra" texto="Registre uma amostra ou importe a planilha que o núcleo já usa." /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-[56rem] text-sm">
             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground"><tr>{["Data", "Nº do GAL", "Paciente", "Exame", "Coleta", "Envio", "Resultado", "Situação", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
@@ -169,43 +170,54 @@ function ColarDialog({ onFechar }: { onFechar: () => void }) {
   const ams = useLista("nvh_samples");
   const [texto, setTexto] = useState("");
   const linhas = useMemo(() => lerColado(texto), [texto]);
-  const existe = useMemo(() => new Set((ams.data ?? []).filter((a) => a.gal && !a.cancelada).map((a) => `${a.gal}|${normalizar(a.exame)}`)), [ams.data]);
   const porNome = useMemo(() => { const m = new Map<string, Paciente[]>(); for (const p of pac.data ?? []) m.set(normalizar(p.nome), [...(m.get(normalizar(p.nome)) ?? []), p]); return m; }, [pac.data]);
-  const vistos = new Set<string>();
-  const estado = linhas.map((l): { l: LinhaColada; entra: boolean; nota: string } => {
-    if (l.erro) return { l, entra: false, nota: l.erro };
-    const k = `${l.amostra.gal}|${normalizar(l.amostra.exame)}`;
-    if (l.amostra.gal && (existe.has(k) || vistos.has(k))) return { l, entra: false, nota: "Já cadastrada" };
-    if (l.amostra.gal) vistos.add(k);
-    const n = porNome.get(normalizar(l.nome))?.length ?? 0;
-    if (n > 1) return { l, entra: false, nota: "Há mais de um paciente com este nome: registre à mão" };
-    return { l, entra: true, nota: [n ? "Paciente já cadastrado" : "Paciente novo", ...l.avisos].join(" · ") };
-  });
+  const chaves = (nome: string, a: { gal: string | null; exame: string; data_notificacao: string | null }) => [
+    ...(a.gal ? [`${a.gal}|${normalizar(a.exame)}`] : []), `${normalizar(nome)}|${a.data_notificacao}|${normalizar(a.exame)}|${a.gal ?? ""}`];
+  const estado = useMemo((): { l: LinhaColada; entra: boolean; nota: string }[] => {
+    const nomes = new Map((pac.data ?? []).map((p) => [p.id, p.nome]));
+    const existe = new Set((ams.data ?? []).filter((a) => !a.cancelada).flatMap((a) => chaves(nomes.get(a.patient_id) ?? "", a)));
+    return linhas.map((l) => {
+      if (l.erro) return { l, entra: false, nota: l.erro };
+      const k = chaves(l.nome, l.amostra);
+      if (k.some((x) => existe.has(x))) return { l, entra: false, nota: "Já cadastrada" };
+      k.forEach((x) => existe.add(x));
+      const n = porNome.get(normalizar(l.nome))?.length ?? 0;
+      if (n > 1) return { l, entra: false, nota: "Há mais de um paciente com este nome: registre à mão" };
+      return { l, entra: true, nota: [n ? "Paciente já cadastrado" : "Paciente novo", ...l.avisos].join(" · ") };
+    });
+  }, [linhas, pac.data, ams.data, porNome]);
   const entram = estado.filter((e) => e.entra);
+  const [lido, setLido] = useState("");
+  const abrir = async (f?: File) => {
+    if (!f) return;
+    try {
+      const t = colarDoXlsx(abrirXlsx(new Uint8Array(await f.arrayBuffer())));
+      if (!t) throw new Error("Não achei as colunas do LACEN (Nº do GAL, Nome do paciente, Endemias…) nesta planilha.");
+      setTexto(t); setLido(f.name);
+    } catch (e) { toast.error("Não foi possível ler o arquivo", { description: (e as Error).message }); }
+  };
   const importar = useAcao(async () => {
-    const ids = new Map<string, string>();
     let feitas = 0;
     try {
-      for (const { l } of entram) {
-        const k = normalizar(l.nome);
-        let id = ids.get(k) ?? porNome.get(k)?.[0]?.id;
-        if (!id) id = (await gravar("nvh_patients", hospitalId!, { nome: l.nome, idade: l.idade, idade_unidade: l.idade_unidade, municipio: l.amostra.municipio, uf: "RJ" })).id;
-        ids.set(k, id);
-        await gravar("nvh_samples", hospitalId!, { ...l.amostra, patient_id: id });
-        feitas++;
-      }
-    } catch (e) { throw new Error(`Entraram ${feitas} de ${entram.length}. Parou por: ${(e as Error).message} Pode colar de novo: as que têm nº do GAL e já entraram são ignoradas.`); }
+      const ids = new Map<string, string>();
+      const novos = new Map<string, LinhaColada>();
+      for (const { l } of entram) { const k = normalizar(l.nome), p = porNome.get(k)?.[0]; if (p) ids.set(k, p.id); else if (!novos.has(k)) novos.set(k, l); }
+      for (const [k, p] of (await gravarVarios("nvh_patients", hospitalId!, [...novos.values()].map((l) => ({ nome: l.nome, idade: l.idade, idade_unidade: l.idade_unidade, municipio: l.amostra.municipio, uf: "RJ" })))).map((p) => [normalizar(p.nome), p] as const)) ids.set(k, p.id);
+      for (let i = 0; i < entram.length; i += 200) feitas += (await gravarVarios("nvh_samples", hospitalId!, entram.slice(i, i + 200).map(({ l }) => ({ ...l.amostra, patient_id: ids.get(normalizar(l.nome))! })))).length;
+    } catch (e) { throw new Error(`Entraram ${feitas} de ${entram.length}. Parou por: ${(e as Error).message} Pode importar de novo: as que já entraram são ignoradas.`); }
     return feitas;
   }, (n) => `${n} amostra(s) importada(s)`);
   return (
     <Dialog open onOpenChange={(a) => !a && !importar.isPending && onFechar()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
-        <DialogHeader><DialogTitle>Colar da planilha</DialogTitle><DialogDescription>No Excel, copie as linhas nesta ordem de colunas: {COLUNAS.slice(0, 10).join(" · ")}.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Importar a planilha do LACEN</DialogTitle><DialogDescription>Escolha o arquivo .xlsx (o sistema lê todas as abas dos meses) ou cole linhas copiadas do Excel nesta ordem: {COLUNAS.slice(0, 10).join(" · ")}.</DialogDescription></DialogHeader>
+        <EscolherXlsx nome={lido} onArquivo={abrir} />
         <Textarea aria-label="Linhas da planilha" rows={6} className="font-mono text-xs" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Cole aqui (Ctrl+V)" />
+        {estado.length > 0 && <p className="text-sm">{entram.length} entram · {estado.length - entram.length} ficam de fora · {entram.filter((e) => e.l.avisos.length).length} com data não entendida{estado.length > 300 ? ". A lista mostra as primeiras 300, com as que ficam de fora no alto." : ""}</p>}
         {estado.length > 0 && (
           <div className="max-h-72 overflow-auto rounded-lg border">
             <table className="w-full min-w-[40rem] text-xs"><thead className="sticky top-0 bg-muted text-left"><tr>{["", "Data", "GAL", "Paciente", "Exame", "Resultado", "O que acontece"].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr></thead>
-              <tbody className="divide-y">{estado.map(({ l, entra, nota }) => (
+              <tbody className="divide-y">{[...estado].sort((a, b) => Number(a.entra) - Number(b.entra)).slice(0, 300).map(({ l, entra, nota }) => (
                 <tr key={l.linha} className={entra ? "" : "opacity-60"}><td className="px-2 py-1">{entra ? "✓" : "✕"}</td><td className="px-2 py-1">{br(l.amostra.data_notificacao)}</td><td className="px-2 py-1">{l.amostra.gal}</td><td className="px-2 py-1">{l.nome}</td><td className="px-2 py-1">{l.amostra.exame}</td><td className="px-2 py-1">{l.amostra.resultado}</td><td className="px-2 py-1">{nota}</td></tr>))}</tbody></table>
           </div>)}
         <DialogFooter>

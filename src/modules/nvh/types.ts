@@ -46,6 +46,8 @@ export interface Amostra {
   coleta: string | null; envio: string | null; envio_recibo: string | null; liberacao: string | null; resultado: string | null; rejeitada_motivo: string | null;
   alta: string | null; desfecho: "alta" | "obito" | "transferencia" | null; observacoes: string | null; cancelada: boolean; created_at: string;
 }
+/** O que a lista de fichas traz: sem as respostas e sem a imagem do carimbo. */
+export type FichaResumo = Omit<Notificacao, "respostas" | "carimbo"> & { carimbo_nome: string | null };
 export interface Transito {
   id: string; hospital_id: string; patient_id: string; notification_id: string | null; ocorrencia: string; atendimento: string;
   dados: Record<string, string>; enviado_em: string | null; numero_estado: string | null; created_at: string;
@@ -54,8 +56,9 @@ export interface Dose { dia: number; prevista: string; aplicada: string | null }
 export interface Antirrabico {
   id: string; hospital_id: string; patient_id: string; notification_id: string | null; exposicao: string; especie: string; tipo_exposicao: string | null;
   gravidade: "leve" | "grave" | null; animal_condicao: string | null; animal_observavel: boolean | null; conduta: string | null; doses: Dose[];
-  soro_em: string | null; unidade_sequencia: string | null; status: "em_andamento" | "concluido" | "suspenso" | "abandono" | "transferido"; observacoes: string | null;
+  local_lesao: string | null; peso: number | null; soro_ml: number | null; soro_em: string | null; unidade_sequencia: string | null; status: "em_andamento" | "concluido" | "suspenso" | "abandono" | "transferido"; observacoes: string | null;
 }
-export interface SemanaFechada { hospital_id: string; epi_year: number; epi_week: number; negativa: boolean; total: number; recibo: string | null; observacoes: string | null; fechada_em: string }
+export interface SemanaFechada { hospital_id: string; epi_year: number; epi_week: number; negativa: boolean; total: number; recibo: string | null; observacoes: string | null; fechada_em: string;
+  municipio_em: string | null; municipio_recibo: string | null; estado_em: string | null; estado_recibo: string | null }
 export interface Tarefa { id: string; hospital_id: string; titulo: string; detalhe: string | null; responsavel: string | null; vence: string; repete: "nao" | "semanal" | "mensal"; feita_em: string | null }
 export interface Historico { id: number; tabela: string; registro_id: string; acao: string; campos: Record<string, unknown>; justificativa: string | null; user_id: string | null; created_at: string }

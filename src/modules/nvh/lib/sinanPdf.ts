@@ -124,7 +124,7 @@ export async function preencherPdf(e: EntradaPdf): Promise<Uint8Array> {
   return doc.save();
 }
 
-async function embutir(doc: PDFDocument, dataUrl: string) {
+export async function embutir(doc: PDFDocument, dataUrl: string) {
   const bytes = Uint8Array.from(atob(dataUrl.split(",")[1] ?? ""), (c) => c.charCodeAt(0));
   return dataUrl.startsWith("data:image/png") ? doc.embedPng(bytes) : doc.embedJpg(bytes);
 }

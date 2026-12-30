@@ -39,7 +39,7 @@ SELECT teste.falha($$INSERT INTO public.nvh_patients (hospital_id, nome) VALUES 
 INSERT INTO public.nvh_notifications (id, hospital_id, patient_id, agravo_id, agravo, arquivo, data_notificacao, data_sintomas, epi_year, epi_week, carimbo, carimbada_por, respostas)
 VALUES ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'x', 'Meningite',
   'meningite-v5', '2026-12-30', '2026-12-20', 1, 1, '{"nome":"falso"}', '00000000-0000-0000-0000-000000000001', '{"c10":"3"}');
-SELECT teste.ok((SELECT carimbo IS NULL AND epi_year = 2026 AND epi_week = 51 FROM public.nvh_notifications), 'carimbo não entra pelo INSERT; SE pelos sintomas');
+SELECT teste.ok((SELECT carimbo IS NULL AND epi_year = 2026 AND epi_week = 52 FROM public.nvh_notifications), 'carimbo não entra pelo INSERT; SE pela notificação');
 SELECT teste.falha($$SELECT public.nvh_stamp('30000000-0000-0000-0000-000000000001')$$, 'Cadastre o seu carimbo');
 SELECT teste.falha($$INSERT INTO public.nvh_stamps (hospital_id, user_id, nome, funcao) VALUES ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'Falso Nome', 'x')$$, 'row-level security');
 INSERT INTO public.nvh_stamps (hospital_id, nome, funcao, registro, imagem) VALUES ('10000000-0000-0000-0000-000000000001', 'Enfermeiro Teste', 'Enfermeiro', 'COREN 0', 'data:image/png;base64,AAAA');
@@ -76,10 +76,10 @@ SELECT teste.igual((SELECT justificativa FROM public.nvh_audit_log WHERE justifi
 SELECT teste.falha($$UPDATE public.nvh_samples SET coleta = '2026-12-10', envio = '2026-12-01' WHERE id = '40000000-0000-0000-0000-000000000002'$$, 'check constraint');
 
 -- Semanas
-SELECT teste.falha($$INSERT INTO public.nvh_weeks (hospital_id, epi_year, epi_week, negativa) VALUES ('10000000-0000-0000-0000-000000000001', 2026, 51, true)$$, 'não cabe notificação negativa');
+SELECT teste.falha($$INSERT INTO public.nvh_weeks (hospital_id, epi_year, epi_week, negativa) VALUES ('10000000-0000-0000-0000-000000000001', 2026, 52, true)$$, 'não cabe notificação negativa');
 SELECT teste.falha($$INSERT INTO public.nvh_weeks (hospital_id, epi_year, epi_week) VALUES ('10000000-0000-0000-0000-000000000001', 2026, 40)$$, 'notificação negativa');
 SELECT teste.falha($$INSERT INTO public.nvh_weeks (hospital_id, epi_year, epi_week, negativa) VALUES ('10000000-0000-0000-0000-000000000001', 2090, 1, true)$$, 'ainda não começou');
-INSERT INTO public.nvh_weeks (hospital_id, epi_year, epi_week, total) VALUES ('10000000-0000-0000-0000-000000000001', 2026, 51, 99);
+INSERT INTO public.nvh_weeks (hospital_id, epi_year, epi_week, total) VALUES ('10000000-0000-0000-0000-000000000001', 2026, 52, 99);
 SELECT teste.igual((SELECT total FROM public.nvh_weeks), 1, 'total conferido no servidor');
 DELETE FROM public.nvh_weeks;
 SELECT teste.igual((SELECT count(*) FROM public.nvh_weeks), 1::bigint, 'só o administrador reabre');

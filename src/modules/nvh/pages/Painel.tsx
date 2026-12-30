@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { KpiCard3D } from "@/components/KpiCard3D";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { useAcao, useNvh } from "../api";
+import { useAcao, useNvh, useResumoLivro } from "../api";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { Falha } from "../components/ui";
 import { atrasada, situacao } from "../lib/gal";
@@ -32,18 +32,25 @@ function Corpo() {
     }
     setIa(data as Analise);
   });
-  const ativas = useMemo(() => (notificacoes ?? []).filter((n) => n.status !== "cancelada"), [notificacoes]);
   const s = semanaDe(hoje());
-  const serie = useMemo(() => Array.from({ length: 12 }, (_, i) => { const x = semanaDe(somaDias(s.inicio, -7 * (11 - i))); return { se: `SE ${String(x.semana).padStart(2, "0")}`, nome: nomeSemana(x), total: ativas.filter((n) => n.epi_year === x.ano && n.epi_week === x.semana).length }; }), [ativas, s.inicio]);
-  const top = useMemo(() => { const m = new Map<string, number>(); const lim = somaDias(hoje(), -84); for (const n of ativas) if (n.data_notificacao >= lim) m.set(n.agravo, (m.get(n.agravo) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8); }, [ativas]);
+  const doAno = useResumoLivro("agravos", s.ano), anterior = useResumoLivro("agravos", s.ano - 1);
+  const contagens = useMemo(() => [...(doAno.data ?? []).map((x) => ({ ano: s.ano, semana: x[0], agravo: x[2], n: x[3] })), ...(anterior.data ?? []).map((x) => ({ ano: s.ano - 1, semana: x[0], agravo: x[2], n: x[3] }))], [doAno.data, anterior.data, s.ano]);
+  const naSemana = (a: number, w: number) => contagens.reduce((n, x) => n + (x.ano === a && x.semana === w ? x.n : 0), 0);
+  const ativas = useMemo(() => (notificacoes ?? []).filter((n) => n.status !== "cancelada"), [notificacoes]);
+  const serie = useMemo(() => Array.from({ length: 12 }, (_, i) => { const x = semanaDe(somaDias(s.inicio, -7 * (11 - i))); return { se: `SE ${String(x.semana).padStart(2, "0")}`, nome: nomeSemana(x), total: naSemana(x.ano, x.semana) }; }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [contagens, s.inicio]);
+  const top = useMemo(() => { const m = new Map<string, number>(); const ult = Array.from({ length: 12 }, (_, i) => { const x = semanaDe(somaDias(s.inicio, -7 * i)); return `${x.ano}-${x.semana}`; }); for (const x of contagens) if (ult.includes(`${x.ano}-${x.semana}`)) m.set(x.agravo, (m.get(x.agravo) ?? 0) + x.n); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8); }, [contagens, s.inicio]);
+  const erroResumo = (doAno.error ?? anterior.error) as Error | null;
+  if (erroResumo) return <Falha erro={erroResumo} tentar={() => { void doAno.refetch(); void anterior.refetch(); }} />;
   if (erro) return <Falha erro={erro} tentar={tentar} />;
-  if (!itens) return <Carregando />;
+  if (!itens || !doAno.data || !anterior.data) return <Carregando />;
   const criticas = itens.filter((p) => p.nivel === "critico").length;
   const abertas = (amostras ?? []).filter((a) => situacao(a) === "enviada");
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard3D icon={CalendarDays} matiz={199} rotulo="Notificações na semana" valor={ativas.filter((n) => n.epi_year === s.ano && n.epi_week === s.semana).length} onClick={() => nav(`/nvh/sinan?se=${s.ano}-${s.semana}`)} />
+        <KpiCard3D icon={CalendarDays} matiz={199} rotulo="Notificações na semana" valor={naSemana(s.ano, s.semana)} onClick={() => nav(`/nvh/livro?ano=${s.ano}&se=${s.semana}`)} />
         <KpiCard3D icon={FileText} matiz={42} rotulo="Fichas por enviar" valor={ativas.filter((n) => n.status === "rascunho" || n.status === "pronta").length} onClick={() => nav("/nvh/sinan")} />
         <KpiCard3D icon={FlaskConical} matiz={262} rotulo="Aguardando resultado" valor={abertas.length} extra={`${abertas.filter((a) => atrasada(a, hoje())).length} há mais de 15 dias`} onClick={() => nav("/nvh/gal?situacao=enviada")} />
         <KpiCard3D icon={AlertTriangle} matiz={0} rotulo="Pendências" valor={itens.length} extra={`${criticas} crítica(s)`} alerta={criticas > 0} onClick={() => nav("/nvh/conferencia")} />

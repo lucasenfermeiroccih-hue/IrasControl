@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { baixar } from "@/modules/situational-diagnosis/lib/xlsx";
-import { gravar, rpc, useAcao, useCarimbo, useConfig, useLista, useNvh, usePacientes } from "../api";
+import { gravar, rpc, useAcao, useCarimbo, useConfig, useFicha, useNvh, usePacientes } from "../api";
 import { CamposFicha } from "../components/CamposFicha";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
-import { Busca, CampoForm, Lista, Selo, Texto, Vazio } from "../components/ui";
+import { Busca, CampoForm, Falha, Lista, Selo, Texto, Vazio } from "../components/ui";
 import { DETECCAO, STATUS_ROTULO, STATUS_TOM } from "../lib/listas";
 import { hoje, nomeSemana, semanaDe } from "../lib/semana";
 import { carregarDesenho, completar, faltando, fichaPorId, FICHAS, normalizar, PRAZO_ROTULO, preencherComuns } from "../lib/sinan";
@@ -27,9 +27,10 @@ const localDe = (iso: string) => { const d = new Date(iso); return new Date(d.ge
 
 export default function SinanFicha() {
   const { id } = useParams();
-  const lista = useLista("nvh_notifications");
-  const atual = id ? lista.data?.find((n) => n.id === id) : undefined;
-  if (id && !lista.data) return <NvhShell titulo="Ficha do SINAN"><Carregando /></NvhShell>;
+  const ficha = useFicha(id);
+  const atual = id ? ficha.data ?? undefined : undefined;
+  if (id && ficha.isError) return <NvhShell titulo="Ficha do SINAN"><Falha erro={ficha.error as Error} tentar={() => ficha.refetch()} /></NvhShell>;
+  if (id && ficha.data === undefined) return <NvhShell titulo="Ficha do SINAN"><Carregando /></NvhShell>;
   if (id && !atual) return <NvhShell titulo="Ficha do SINAN"><Vazio titulo="Ficha não encontrada"><Button asChild variant="outline"><Link to="/nvh/sinan">Voltar</Link></Button></Vazio></NvhShell>;
   return <Editor key={id ?? "nova"} atual={atual} />;
 }
@@ -41,7 +42,7 @@ function Editor({ atual }: { atual?: Notificacao }) {
   const { data: config } = useConfig(); // undefined = ainda carregando
   const { data: carimbo } = useCarimbo();
   const pac = usePacientes();
-  const [f, setF] = useState<Form>(() => (atual ? doBanco(atual) : novoForm(sp.get("paciente"), sp.get("agravo") ?? "")));
+  const [f, setF] = useState<Form>(() => (atual ? doBanco(atual) : { ...novoForm(sp.get("paciente"), sp.get("agravo") ?? ""), ...(/^\d{4}-\d{2}-\d{2}$/.test(sp.get("data") ?? "") ? { data_notificacao: sp.get("data")! } : {}) }));
   const [r, setR] = useState<Respostas>(atual?.respostas ?? {});
   const [sujo, setSujo] = useState(false);
   const ficha = fichaPorId(f.agravo_id);

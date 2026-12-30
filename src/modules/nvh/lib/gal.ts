@@ -1,8 +1,9 @@
 import type { Amostra, Paciente } from "../types";
 import { br, deBr, diasEntre } from "./semana";
+import { dataSerie, type AbaLida } from "./planilha";
 import { normalizar } from "./sinan";
 
-export const EXAMES = ["PAINEL VIRAL", "MENINGITE", "DENGUE", "CHIKUNGUNYA", "ZIKA", "LEPTOSPIROSE", "PAINEL GASTROINTESTINAL", "COVID-19", "INFLUENZA", "TUBERCULOSE", "SARAMPO", "COQUELUCHE", "HEPATITES", "FEBRE AMARELA"];
+export const EXAMES = ["PAINEL VIRAL", "MENINGITE", "DENGUE", "CHIKUNGUNYA", "ZIKA", "LEPTOSPIROSE", "PAINEL GASTROINTESTINAL", "COVID-19", "INFLUENZA", "TUBERCULOSE", "SARAMPO", "COQUELUCHE", "HEPATITES", "FEBRE AMARELA", "HISTOPLASMOSE", "CRIPTOCOCOSE", "PARACOCCIDIOIDOMICOSE", "ASPERGILOSE", "VARICELA", "MONKEYPOX", "RUBÉOLA", "MALÁRIA", "FEBRE MACULOSA"];
 export const REJEICOES = ["Amostra insuficiente", "Hemolisada", "Identificação divergente", "Sem requisição do GAL", "Temperatura inadequada", "Recipiente inadequado", "Fora do prazo", "Outro"];
 export const DIAS_SEM_RESULTADO = 15;
 
@@ -44,7 +45,7 @@ export function lerColado(texto: string): LinhaColada[] {
     const mi = /^(\d{1,3})\s*([a-zA-Z]*)/.exec(c[3] ?? "");
     const un = (mi?.[2] ?? "").toUpperCase();
     const inter = normalizar(c[6] ?? "");
-    const interData = inter && !/^(amb|nao)/.test(inter) ? data(c[6], "Internação") : null;
+    const interData = inter && !/^(amb|nao|sim|ist|n$)/.test(inter) ? data(c[6], "Internação") : null;
     const obs = c[9] ?? "", no = normalizar(obs);
     const desfecho = /obito/.test(no) ? "obito" : /transf/.test(no) ? "transferencia" : /alta/.test(no) ? "alta" : null;
     const l: LinhaColada = {
@@ -52,7 +53,7 @@ export function lerColado(texto: string): LinhaColada[] {
       idade_unidade: !mi ? null : un.startsWith("M") ? "3" : un.startsWith("D") ? "2" : un.startsWith("H") ? "1" : "4",
       amostra: {
         data_notificacao: data(c[0], "Data"), gal: c[1] || null, exame: (c[5] ?? "").toUpperCase(), municipio: c[4] || null,
-        internacao: inter.startsWith("amb") ? "ambulatorio" : inter.startsWith("nao") ? "nao" : interData ? "internado" : null, internacao_data: interData,
+        internacao: /^(amb|ist)/.test(inter) ? "ambulatorio" : inter.startsWith("nao") ? "nao" : interData || inter === "sim" ? "internado" : null, internacao_data: interData,
         resultado: c[7] || null, alta: data(c[8], "Alta"), desfecho, observacoes: obs && normalizar(obs) !== desfecho ? obs : null,
       },
     };
@@ -60,4 +61,22 @@ export function lerColado(texto: string): LinhaColada[] {
     out.push(l);
   });
   return out;
+}
+
+const TITULOS = [/notificacao/, /gal$/, /^nome/, /^idade/, /^municipio/, /^endemia/, /^internacao/, /^resultado/, /^alta/, /^obs/];
+/** Abas mensais da planilha do LACEN no mesmo formato de "colar"; as abas de resumo ficam de fora. */
+export function colarDoXlsx(abas: AbaLida[]): string {
+  const out: string[] = [];
+  for (const a of abas) {
+    const l = a.ler();
+    const i = l.slice(0, 5).findIndex((r) => { const h = r.map((x) => normalizar(String(x ?? ""))); return h.some((t) => TITULOS[2].test(t)) && h.some((t) => TITULOS[5].test(t)); });
+    if (i < 0) continue;
+    const h = l[i].map((x) => normalizar(String(x ?? "")));
+    const cols = TITULOS.map((t) => h.findIndex((x) => t.test(x)));
+    for (const r of l.slice(i + 1)) {
+      const c = cols.map((k, j) => { const v = k < 0 ? null : r[k] ?? null; return typeof v === "number" && [0, 6, 8].includes(j) ? br(dataSerie(v)) : String(v ?? "").replace(/\s+/g, " ").trim(); });
+      if (c[2] || c[1]) out.push(c.join("\t"));
+    }
+  }
+  return out.join("\n");
 }

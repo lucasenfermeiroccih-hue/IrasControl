@@ -8,7 +8,7 @@ import { deBr, idadeEm, nomeSemana, semanaDe, semanasDoAno } from "../lib/semana
 import { completar, faltando, FICHAS, jaImpresso, preencherComuns } from "../lib/sinan";
 import { legivel } from "../lib/sinanPdf";
 import { linkSivs } from "../lib/sivs";
-import type { Amostra, Config, Desenho, Notificacao, Paciente } from "../types";
+import type { Amostra, Config, Desenho, FichaResumo, Paciente } from "../types";
 
 const RAIZ = `${process.cwd()}/public/sinan`;
 const desenho = (a: string) => JSON.parse(readFileSync(`${RAIZ}/campos/${a}.json`, "utf8")) as Desenho;
@@ -102,7 +102,7 @@ describe("antirrábico", () => {
 describe("conferência", () => {
   const vazio: Dados = { pacientes: [], notificacoes: [], amostras: [], transito: [], antirrabico: [], semanas: [], tarefas: [] };
   const agora = new Date("2026-12-30T12:00:00Z");
-  const n = (x: Partial<Notificacao>) => ({ id: "n1", patient_id: "p1", agravo_id: "meningite", agravo: "Meningite", arquivo: "meningite-v5", prazo: "imediato", data_notificacao: "2026-12-30", data_sintomas: null, epi_year: 2026, epi_week: 52, detectado_em: "2026-12-30T11:00:00Z", status: "rascunho", carimbo: null, recibo: null, created_at: "2026-12-30T11:00:00Z", ...x }) as Notificacao;
+  const n = (x: Partial<FichaResumo>) => ({ id: "n1", patient_id: "p1", agravo_id: "meningite", agravo: "Meningite", arquivo: "meningite-v5", prazo: "imediato", data_notificacao: "2026-12-30", data_sintomas: null, epi_year: 2026, epi_week: 52, detectado_em: "2026-12-30T11:00:00Z", status: "rascunho", carimbo_nome: null, recibo: null, created_at: "2026-12-30T11:00:00Z", ...x }) as FichaResumo;
   const am = (x: Partial<Amostra>) => ({ id: "a1", patient_id: "p1", exame: "DENGUE", gal: "1", coleta: "2026-12-01", envio: "2026-12-02", envio_recibo: "ok", resultado: null, rejeitada_motivo: null, cancelada: false, ...x }) as Amostra;
   const titulos = (d: Partial<Dados>) => conferir({ ...vazio, pacientes: [paciente], ...d }, agora, "2026-12-30").map((p) => p.titulo);
   it("começa limpa", () => expect(titulos({ notificacoes: [n({})] })).toEqual([]));

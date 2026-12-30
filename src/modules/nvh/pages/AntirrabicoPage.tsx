@@ -9,10 +9,11 @@ import { SeletorPaciente } from "../components/PacienteDialog";
 import { CampoForm, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
 import { aplicarDose, criarDoses, proximaDose } from "../lib/antirrabico";
 import { br, hoje } from "../lib/semana";
+import { AGRAVO_RAIVA } from "../lib/livro";
 import type { Antirrabico } from "../types";
 
 const STATUS = { em_andamento: "Em andamento", concluido: "Concluído", suspenso: "Suspenso", abandono: "Abandono", transferido: "Transferido" } as const;
-const ESPECIES = ["Canina", "Felina", "Quiróptera (morcego)", "Primata (macaco)", "Raposa", "Herbívoro doméstico", "Outra"];
+const ESPECIES = ["Canina", "Felina", "Quiróptera (morcego)", "Primata (macaco)", "Gambá", "Raposa", "Herbívoro doméstico", "Outra"];
 
 export default function AntirrabicoPage() {
   const { pode } = useNvh();
@@ -21,7 +22,7 @@ export default function AntirrabicoPage() {
   const [ed, setEd] = useState<Antirrabico | null | undefined>();
   const { visiveis, mais } = useParcial(lista.data ?? []);
   return (
-    <NvhShell titulo="Atendimento antirrábico" descricao="Exposição, esquema de doses e retorno" acoes={pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo atendimento</Button>}>
+    <NvhShell titulo="Atendimento antirrábico" descricao="Exposição, esquema de doses e retorno" acoes={<><Button asChild variant="outline"><Link to={`/nvh/livro?agravo=${encodeURIComponent(AGRAVO_RAIVA)}`}>Planilha do soro</Link></Button>{pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo atendimento</Button>}</>}>
       {lista.isError ? <Falha erro={lista.error as Error} tentar={() => lista.refetch()} /> : lista.isLoading ? <Carregando /> : !visiveis.length ? <Vazio titulo="Nenhum atendimento" /> : (
         <ul className="divide-y rounded-xl border bg-card">{visiveis.map((r) => {
           const p = r.status === "em_andamento" ? proximaDose(r.doses) : null;
@@ -52,7 +53,7 @@ function Editor({ r, onFechar }: { r: Antirrabico | null; onFechar: () => void }
   const trava = !pode("edit");
   const fichas = (nots.data ?? []).filter((n) => n.patient_id === f.patient_id && n.agravo_id === "atendimento-antirrabico" && n.status !== "cancelada");
   const salvar = useAcao(() => {
-    const campos = ["patient_id", "notification_id", "exposicao", "especie", "tipo_exposicao", "gravidade", "animal_condicao", "animal_observavel", "conduta", "soro_em", "unidade_sequencia", "status", "observacoes"] as const;
+    const campos = ["patient_id", "notification_id", "exposicao", "especie", "tipo_exposicao", "gravidade", "animal_condicao", "animal_observavel", "conduta", "local_lesao", "peso", "soro_ml", "soro_em", "unidade_sequencia", "status", "observacoes"] as const;
     return gravar("nvh_rabies", hospitalId!, { ...Object.fromEntries(campos.map((k) => [k, f[k] ?? null])), doses } as Partial<Antirrabico>, r?.id);
   }, "Atendimento salvo");
   return (
@@ -81,6 +82,9 @@ function Editor({ r, onFechar }: { r: Antirrabico | null; onFechar: () => void }
               {!trava && !doses.some((d) => d.aplicada) && <Button type="button" size="sm" variant="ghost" onClick={() => setF((a) => ({ ...a, doses: [] }))}>Trocar o esquema</Button>}
             </>}
           </fieldset>
+          <CampoForm rotulo="Local da lesão" para="r-lo"><Texto id="r-lo" lista="r-locais" valor={f.local_lesao} disabled={trava} onChange={set("local_lesao")} /><datalist id="r-locais">{["Pés/Mãos", "Inferior - Membros", "Superior - Membros", "Cabeça/Pescoço", "Mucosa", "Tronco"].map((x) => <option key={x} value={x} />)}</datalist></CampoForm>
+          <CampoForm rotulo="Peso (kg)" para="r-pe"><Texto id="r-pe" tipo="number" valor={f.peso == null ? "" : String(f.peso)} disabled={trava} onChange={(v) => setF((a) => ({ ...a, peso: v ? Number(v) : null }))} /></CampoForm>
+          <CampoForm rotulo="Soro aplicado (mL)" para="r-ml"><Texto id="r-ml" tipo="number" valor={f.soro_ml == null ? "" : String(f.soro_ml)} disabled={trava} onChange={(v) => setF((a) => ({ ...a, soro_ml: v ? Number(v) : null }))} /></CampoForm>
           <CampoForm rotulo="Soro aplicado em" para="r-so"><Texto id="r-so" tipo="date" valor={f.soro_em} disabled={trava} onChange={set("soro_em")} /></CampoForm>
           <CampoForm rotulo="Unidade que continua o esquema" para="r-un"><Texto id="r-un" valor={f.unidade_sequencia} disabled={trava} onChange={set("unidade_sequencia")} /></CampoForm>
           <CampoForm rotulo="Situação" para="r-st"><Lista id="r-st" valor={f.status} opcoes={Object.entries(STATUS)} disabled={trava} onChange={(v) => v && set("status")(v)} /></CampoForm>

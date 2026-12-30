@@ -28,7 +28,7 @@ export default function Sinan() {
   const { visiveis, mais } = useParcial(lista);
   const semanas = [...new Set((nots.data ?? []).map((n) => `${n.epi_year}-${n.epi_week}`))].sort((a, b) => { const [x, y] = a.split("-").map(Number), [z, w] = b.split("-").map(Number); return z - x || w - y; });
   const exportar = () => baixar(criarXlsx([{ nome: "SINAN", linhas: [["Data", "Semana", "Agravo", "CID", "Paciente", "Prontuário", "Setor", "Prazo", "Situação", "Nº SINAN", "Enviada em", "Recibo", "Carimbada por"],
-    ...lista.map((n) => { const p = mapa.get(n.patient_id ?? ""); return [br(n.data_notificacao), nomeSemana({ ano: n.epi_year, semana: n.epi_week }), n.agravo, n.cid, p?.nome, p?.prontuario, n.setor, PRAZO_ROTULO[n.prazo], STATUS_ROTULO[n.status], n.numero_sinan, br(n.enviada_em), n.recibo, n.carimbo?.nome]; })] }]), `sinan-${hoje()}.xlsx`);
+    ...lista.map((n) => { const p = mapa.get(n.patient_id ?? ""); return [br(n.data_notificacao), nomeSemana({ ano: n.epi_year, semana: n.epi_week }), n.agravo, n.cid, p?.nome, p?.prontuario, n.setor, PRAZO_ROTULO[n.prazo], STATUS_ROTULO[n.status], n.numero_sinan, br(n.enviada_em), n.recibo, n.carimbo_nome]; })] }]), `sinan-${hoje()}.xlsx`);
   return (
     <NvhShell titulo="SINAN" descricao="Escolha a ficha, digite e baixe o PDF oficial preenchido e carimbado"
       acoes={<><Button variant="outline" disabled={!lista.length} onClick={exportar}><FileSpreadsheet className="mr-1 h-4 w-4" />Planilha</Button>
@@ -49,7 +49,7 @@ export default function Sinan() {
                 </span>
                 <span className="flex gap-1.5">
                   {n.prazo === "imediato" && ["rascunho", "pronta"].includes(n.status) && <Selo tom="vermelho">Imediata</Selo>}
-                  {n.carimbo && <Selo tom="verde">Carimbada</Selo>}
+                  {n.carimbo_nome && <Selo tom="verde">Carimbada</Selo>}
                   <Selo tom={STATUS_TOM[n.status]}>{STATUS_ROTULO[n.status]}</Selo>
                 </span>
               </Link>
