@@ -1,0 +1,497 @@
+[
+ {
+  "id": "acidente-por-animais-peconhentos",
+  "nome": "Acidente por Animais Peçonhentos",
+  "cid": "X29",
+  "prazo": "imediato",
+  "grupo": "Acidentes e violências",
+  "arquivo": "animais-peconhentos-v5",
+  "pdf": "Animais_Peconhentos_v5.pdf"
+ },
+ {
+  "id": "aids-adulto",
+  "nome": "AIDS Adulto",
+  "cid": "B24",
+  "prazo": "semanal",
+  "grupo": "IST/HIV",
+  "arquivo": "aids-adulto-v5",
+  "pdf": "Aids_adulto_v5.pdf"
+ },
+ {
+  "id": "aids-crianca",
+  "nome": "AIDS Criança",
+  "cid": "B24",
+  "prazo": "semanal",
+  "grupo": "IST/HIV",
+  "arquivo": "aids-crianca-v5",
+  "pdf": "Aids_crianca_v5.pdf"
+ },
+ {
+  "id": "atendimento-antirrabico",
+  "nome": "Atendimento Antirrábico",
+  "cid": "W64",
+  "prazo": "imediato",
+  "grupo": "Acidentes e violências",
+  "arquivo": "anti-rabico-v5",
+  "pdf": "anti_rabico_v5.pdf"
+ },
+ {
+  "id": "botulismo",
+  "nome": "Botulismo",
+  "cid": "A05.1",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "botulismo-v5",
+  "pdf": "Botulismo_v5.pdf"
+ },
+ {
+  "id": "colera",
+  "nome": "Cólera",
+  "cid": "A00.9",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "colera-v5",
+  "pdf": "Colera_v5.pdf"
+ },
+ {
+  "id": "coqueluche",
+  "nome": "Coqueluche",
+  "cid": "A37.9",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "coqueluche-v5",
+  "pdf": "Coqueluche_v5.pdf"
+ },
+ {
+  "id": "difteria",
+  "nome": "Difteria",
+  "cid": "A36.9",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "difteria-v5",
+  "pdf": "Difteria_v5.pdf"
+ },
+ {
+  "id": "doenca-de-chagas-aguda",
+  "nome": "Doença de Chagas Aguda",
+  "cid": "B57.1",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "chagas-v5",
+  "pdf": "Chagas_v5.pdf"
+ },
+ {
+  "id": "drt-acidente-de-trabalho-grave",
+  "nome": "Acidente de Trabalho Grave (DRT)",
+  "cid": "Y96",
+  "prazo": "imediato",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-acidente-trabalho-grave",
+  "pdf": "DRT_Acidente_Trabalho_Grave.pdf"
+ },
+ {
+  "id": "drt-cancer-relacionado-ao-trabalho",
+  "nome": "Câncer Relacionado ao Trabalho (DRT)",
+  "cid": "C80",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-cancer",
+  "pdf": "DRT_CANCER.pdf"
+ },
+ {
+  "id": "drt-dermatoses-ocupacionais",
+  "nome": "Dermatoses Ocupacionais (DRT)",
+  "cid": "L98.9",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-dermatoses",
+  "pdf": "DRT_DERMATOSES.pdf"
+ },
+ {
+  "id": "drt-exposicao-a-material-biologico",
+  "nome": "Exposição a Material Biológico (DRT)",
+  "cid": "Z20.9",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-acidente-trabalho-biologico",
+  "pdf": "DRT_Acidente_Trabalho_Biologico.pdf"
+ },
+ {
+  "id": "drt-ler-dort",
+  "nome": "LER/DORT (DRT)",
+  "cid": "Z57.9",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-lerdort",
+  "pdf": "DRT_LERDORT.pdf"
+ },
+ {
+  "id": "drt-pair",
+  "nome": "PAIR – Perda Auditiva (DRT)",
+  "cid": "H83.3",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-pair",
+  "pdf": "DRT_PAIR.pdf"
+ },
+ {
+  "id": "drt-pneumoconiose",
+  "nome": "Pneumoconiose (DRT)",
+  "cid": "J64",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-pneumoconioses",
+  "pdf": "DRT_Pneumoconioses.pdf"
+ },
+ {
+  "id": "drt-transtorno-mental",
+  "nome": "Transtorno Mental (DRT)",
+  "cid": "F99",
+  "prazo": "semanal",
+  "grupo": "Saúde do trabalhador",
+  "arquivo": "drt-transtornosmentais",
+  "pdf": "DRT_TranstornosMentais.pdf"
+ },
+ {
+  "id": "epizootia",
+  "nome": "Epizootia",
+  "cid": "",
+  "prazo": "imediato",
+  "grupo": "Surtos e eventos",
+  "arquivo": "epizoo-net-v5",
+  "pdf": "EPIZOO_NET_v5.pdf"
+ },
+ {
+  "id": "esquistossomose",
+  "nome": "Esquistossomose",
+  "cid": "B65.9",
+  "prazo": "semanal",
+  "grupo": "Transmissíveis",
+  "arquivo": "esquistossomose-v5",
+  "pdf": "Esquistossomose_v5.pdf"
+ },
+ {
+  "id": "febre-amarela",
+  "nome": "Febre Amarela",
+  "cid": "A95.9",
+  "prazo": "imediato",
+  "grupo": "Arboviroses",
+  "arquivo": "febre-amarela-v5",
+  "pdf": "Febre_Amarela_v5.pdf"
+ },
+ {
+  "id": "chikungunya",
+  "nome": "Chikungunya",
+  "cid": "A92.0",
+  "prazo": "depende",
+  "grupo": "Arboviroses",
+  "arquivo": "ficha-dengchik-final",
+  "pdf": "Ficha_DENGCHIK_FINAL.pdf"
+ },
+ {
+  "id": "febre-do-nilo",
+  "nome": "Febre do Nilo Ocidental",
+  "cid": "A92.3",
+  "prazo": "imediato",
+  "grupo": "Arboviroses",
+  "arquivo": "febre-do-nilo",
+  "pdf": "FEBRE_DO_NILO.pdf"
+ },
+ {
+  "id": "febre-maculosa",
+  "nome": "Febre Maculosa",
+  "cid": "A77.9",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "febre-maculosa-v5",
+  "pdf": "Febre_Maculosa_v5.pdf"
+ },
+ {
+  "id": "febre-tifoide",
+  "nome": "Febre Tifoide",
+  "cid": "A01.0",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "febre-tifoide-v5",
+  "pdf": "Febre_Tifoide_v5.pdf"
+ },
+ {
+  "id": "gestante-hiv",
+  "nome": "Gestante HIV",
+  "cid": "Z21",
+  "prazo": "semanal",
+  "grupo": "IST/HIV",
+  "arquivo": "gestante-hiv-v5",
+  "pdf": "Gestante_HIV_v5.pdf"
+ },
+ {
+  "id": "hanseniase",
+  "nome": "Hanseníase",
+  "cid": "A30.9",
+  "prazo": "semanal",
+  "grupo": "Transmissíveis",
+  "arquivo": "hanseniase-v5",
+  "pdf": "Hanseniase_v5.pdf"
+ },
+ {
+  "id": "hantavirose",
+  "nome": "Hantavirose",
+  "cid": "A98.8",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "hantavirose-v5",
+  "pdf": "Hantavirose_v5.pdf"
+ },
+ {
+  "id": "hepatites-virais",
+  "nome": "Hepatites Virais",
+  "cid": "B19",
+  "prazo": "semanal",
+  "grupo": "Transmissíveis",
+  "arquivo": "ficha-hepatites-virais",
+  "pdf": "Ficha_Hepatites_Virais.pdf"
+ },
+ {
+  "id": "influenza",
+  "nome": "Influenza humana por novo subtipo",
+  "cid": "J11",
+  "prazo": "imediato",
+  "grupo": "Respiratórias",
+  "arquivo": "influenza-v5",
+  "pdf": "Influenza_v5.pdf"
+ },
+ {
+  "id": "intoxicacao-exogena",
+  "nome": "Intoxicação Exógena",
+  "cid": "T65.9",
+  "prazo": "semanal",
+  "grupo": "Acidentes e violências",
+  "arquivo": "intoxicacao-exogena-v5",
+  "pdf": "Intoxicacao_Exogena_v5.pdf"
+ },
+ {
+  "id": "leishmaniose-tegumentar-americana",
+  "nome": "Leishmaniose Tegumentar Americana",
+  "cid": "B55.1",
+  "prazo": "semanal",
+  "grupo": "Transmissíveis",
+  "arquivo": "lta-v5",
+  "pdf": "LTA_v5.pdf"
+ },
+ {
+  "id": "leishmaniose-visceral",
+  "nome": "Leishmaniose Visceral",
+  "cid": "B55.0",
+  "prazo": "semanal",
+  "grupo": "Transmissíveis",
+  "arquivo": "lv-v5",
+  "pdf": "LV_v5.pdf"
+ },
+ {
+  "id": "leptospirose",
+  "nome": "Leptospirose",
+  "cid": "A27.9",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "ficha-leptospirose",
+  "pdf": "Ficha_Leptospirose.pdf"
+ },
+ {
+  "id": "malaria",
+  "nome": "Malária",
+  "cid": "B54",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "malaria-v5",
+  "pdf": "Malaria_v5.pdf"
+ },
+ {
+  "id": "meningite",
+  "nome": "Meningite",
+  "cid": "G03.9",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "meningite-v5",
+  "pdf": "Meningite_v5.pdf"
+ },
+ {
+  "id": "notificacoes",
+  "nome": "Notificação Individual (ficha geral)",
+  "cid": "",
+  "prazo": "depende",
+  "grupo": "Ficha geral",
+  "arquivo": "notificacao-individual-v5",
+  "pdf": "Notificacao_Individual_v5.pdf"
+ },
+ {
+  "id": "notificacao-conclusao",
+  "nome": "Notificação/Conclusão (demais agravos)",
+  "cid": "",
+  "prazo": "depende",
+  "grupo": "Ficha geral",
+  "arquivo": "ficha-conclusao-v5",
+  "pdf": "Ficha_conclusao_v5.pdf"
+ },
+ {
+  "id": "paralisia-flacida-aguda-poliomielite",
+  "nome": "Paralisia Flácida Aguda/Poliomielite",
+  "cid": "A80.9",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "pfa-v5",
+  "pdf": "PFA_v5.pdf"
+ },
+ {
+  "id": "peste",
+  "nome": "Peste",
+  "cid": "A20.9",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "peste-v5",
+  "pdf": "Peste_v5.pdf"
+ },
+ {
+  "id": "raiva-humana",
+  "nome": "Raiva Humana",
+  "cid": "A82.9",
+  "prazo": "imediato",
+  "grupo": "Transmissíveis",
+  "arquivo": "raiva-v5",
+  "pdf": "Raiva_v5.pdf"
+ },
+ {
+  "id": "rotavirus",
+  "nome": "Rotavírus",
+  "cid": "A08.0",
+  "prazo": "depende",
+  "grupo": "Transmissíveis",
+  "arquivo": "rota-net-v5",
+  "pdf": "ROTA_NET_v5.pdf"
+ },
+ {
+  "id": "rubeola",
+  "nome": "Rubéola",
+  "cid": "B06.9",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "exantematica-v5",
+  "pdf": "Exantematica_v5.pdf"
+ },
+ {
+  "id": "sarampo",
+  "nome": "Sarampo",
+  "cid": "B05.9",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "exantematica-v5",
+  "pdf": "Exantematica_v5.pdf"
+ },
+ {
+  "id": "sifilis-congenita",
+  "nome": "Sífilis Congênita",
+  "cid": "A50.9",
+  "prazo": "semanal",
+  "grupo": "IST/HIV",
+  "arquivo": "sifilis-congenita",
+  "pdf": "Sifilis_Congenita.pdf"
+ },
+ {
+  "id": "sifilis-em-gestante",
+  "nome": "Sífilis em Gestante",
+  "cid": "O98.1",
+  "prazo": "semanal",
+  "grupo": "IST/HIV",
+  "arquivo": "sifilis-gestante",
+  "pdf": "Sifilis_Gestante.pdf"
+ },
+ {
+  "id": "sindrome-da-rubeola-congenita",
+  "nome": "Síndrome da Rubéola Congênita",
+  "cid": "P35.0",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "src-v5",
+  "pdf": "SRC_v5.pdf"
+ },
+ {
+  "id": "surto",
+  "nome": "Surto",
+  "cid": "",
+  "prazo": "imediato",
+  "grupo": "Surtos e eventos",
+  "arquivo": "investigacao-surto-v5",
+  "pdf": "Investigacao_surto_v5.pdf"
+ },
+ {
+  "id": "surto-doencas-transmitidas-por-alimentos-dta",
+  "nome": "Surto de Doenças Transmitidas por Alimentos (DTA)",
+  "cid": "A08",
+  "prazo": "imediato",
+  "grupo": "Surtos e eventos",
+  "arquivo": "surto-dta-v5",
+  "pdf": "Surto_DTA_v5.pdf"
+ },
+ {
+  "id": "tetano-neonatal",
+  "nome": "Tétano Neonatal",
+  "cid": "A33",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "tetano-neonatal-v5",
+  "pdf": "Tetano_NeoNatal_v5.pdf"
+ },
+ {
+  "id": "tracoma",
+  "nome": "Tracoma",
+  "cid": "A71.9",
+  "prazo": "depende",
+  "grupo": "Transmissíveis",
+  "arquivo": "tracoma-v5",
+  "pdf": "Tracoma_v5.pdf"
+ },
+ {
+  "id": "tuberculose",
+  "nome": "Tuberculose",
+  "cid": "A16.9",
+  "prazo": "semanal",
+  "grupo": "Respiratórias",
+  "arquivo": "tuberculose-v5",
+  "pdf": "Tuberculose_v5.pdf"
+ },
+ {
+  "id": "zika",
+  "nome": "Zika",
+  "cid": "A92.8",
+  "prazo": "depende",
+  "grupo": "Arboviroses",
+  "arquivo": "ficha-conclusao-v5",
+  "pdf": "Ficha_conclusao_v5.pdf"
+ },
+ {
+  "id": "dengue",
+  "nome": "Dengue",
+  "cid": "A90",
+  "prazo": "semanal",
+  "grupo": "Arboviroses",
+  "arquivo": "ficha-dengchik-final",
+  "pdf": "Ficha_DENGCHIK_FINAL.pdf"
+ },
+ {
+  "id": "tetano-acidental",
+  "nome": "Tétano Acidental",
+  "cid": "A35",
+  "prazo": "imediato",
+  "grupo": "Imunopreveníveis",
+  "arquivo": "tetano-acidental-v5",
+  "pdf": "Tetano_Acidental_v5.pdf"
+ },
+ {
+  "id": "violencia-interpessoal-autoprovocada",
+  "nome": "Violência Interpessoal/Autoprovocada",
+  "cid": "Y09",
+  "prazo": "depende",
+  "grupo": "Acidentes e violências",
+  "arquivo": "violencia-v5",
+  "pdf": "violencia_v5.pdf"
+ }
+]
