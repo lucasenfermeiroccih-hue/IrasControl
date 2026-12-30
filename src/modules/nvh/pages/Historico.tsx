@@ -6,7 +6,7 @@ import { useHistorico, useNvh } from "../api";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { Falha, Lista, Vazio } from "../components/ui";
 
-const TABELA: Record<string, string> = { nvh_patients: "Paciente", nvh_notifications: "SINAN", nvh_samples: "GAL", nvh_traffic: "Trânsito", nvh_rabies: "Antirrábico", nvh_weeks: "Semana", nvh_tasks: "Rotina", nvh_settings: "Configurações" };
+const TABELA: Record<string, string> = { nvh_book: "Livro", nvh_patients: "Paciente", nvh_notifications: "SINAN", nvh_samples: "GAL", nvh_traffic: "Trânsito", nvh_rabies: "Antirrábico", nvh_weeks: "Semana", nvh_tasks: "Rotina", nvh_settings: "Configurações" };
 const curto = (v: unknown) => { const s = v == null || v === "" ? "vazio" : typeof v === "object" ? JSON.stringify(v) : String(v); return s.length > 80 ? `${s.slice(0, 80)}…` : s; };
 
 export default function Historico() {

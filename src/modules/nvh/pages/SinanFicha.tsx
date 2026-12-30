@@ -98,7 +98,7 @@ function Editor({ atual }: { atual?: Notificacao }) {
     baixar(bytes, `SINAN-${ficha!.id}-${normalizar(paciente?.nome ?? "sem-paciente").replace(/[^a-z0-9]+/g, "-")}-${f.data_notificacao}.pdf`, "application/pdf");
   });
   const falta = d ? faltando(d, r) : [];
-  const semana = f.data_notificacao ? semanaDe(f.data_sintomas || f.data_notificacao) : null;
+  const semana = f.data_notificacao ? semanaDe(f.data_notificacao) : null;
 
   return (
     <NvhShell titulo={ficha?.nome ?? "Nova ficha do SINAN"} descricao={ficha ? `${ficha.cid ? `CID ${ficha.cid} · ` : ""}Notificação ${PRAZO_ROTULO[f.prazo].toLowerCase()}${semana ? ` · ${nomeSemana(semana)}` : ""}` : "Escolha o agravo e o paciente"}
@@ -115,8 +115,8 @@ function Editor({ atual }: { atual?: Notificacao }) {
           }} opcoes={FICHAS.map((x) => ({ valor: x.id, rotulo: x.nome, detalhe: `${x.cid ? `CID ${x.cid} · ` : ""}${x.grupo} · ${PRAZO_ROTULO[x.prazo]}` }))} />
         </CampoForm>
         <CampoForm rotulo="Paciente *" className="sm:col-span-3"><SeletorPaciente disabled={trava} valor={f.patient_id} onChange={(v) => set("patient_id", v)} /></CampoForm>
-        <CampoForm rotulo="Data da notificação *" className="sm:col-span-2" para="n-data"><Texto id="n-data" tipo="date" valor={f.data_notificacao} disabled={trava} onChange={(v) => v && set("data_notificacao", v)} /></CampoForm>
-        <CampoForm rotulo={d?.campos.find((c) => c.comum === "data_sintomas")?.rotulo ?? "Data dos primeiros sintomas"} className="sm:col-span-2" para="n-sint" dica="Define a semana epidemiológica"><Texto id="n-sint" tipo="date" valor={f.data_sintomas} disabled={trava} onChange={(v) => set("data_sintomas", v || null)} /></CampoForm>
+        <CampoForm rotulo="Data da notificação *" className="sm:col-span-2" para="n-data" dica="Define a semana epidemiológica"><Texto id="n-data" tipo="date" valor={f.data_notificacao} disabled={trava} onChange={(v) => v && set("data_notificacao", v)} /></CampoForm>
+        <CampoForm rotulo={d?.campos.find((c) => c.comum === "data_sintomas")?.rotulo ?? "Data dos primeiros sintomas"} className="sm:col-span-2" para="n-sint"><Texto id="n-sint" tipo="date" valor={f.data_sintomas} disabled={trava} onChange={(v) => set("data_sintomas", v || null)} /></CampoForm>
         <CampoForm rotulo="Prazo" className="sm:col-span-2" para="n-prazo" dica="Confirme na lista nacional vigente"><Lista id="n-prazo" valor={f.prazo} opcoes={Object.entries(PRAZO_ROTULO)} disabled={trava} onChange={(v) => v && set("prazo", v as Form["prazo"])} /></CampoForm>
         <CampoForm rotulo="Detectado em" className="sm:col-span-2" para="n-det" dica="O prazo conta da suspeita"><Texto id="n-det" tipo="datetime-local" valor={localDe(f.detectado_em)} disabled={trava} onChange={(v) => v && set("detectado_em", new Date(v).toISOString())} /></CampoForm>
         <CampoForm rotulo="Como foi detectado" className="sm:col-span-2" para="n-como"><Lista id="n-como" valor={f.detectado_como} opcoes={DETECCAO.map((x) => [x, x] as [string, string])} disabled={trava} onChange={(v) => set("detectado_como", v || null)} /></CampoForm>

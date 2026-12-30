@@ -33,7 +33,7 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
       {acesso.data.admin && <Button disabled={ativar.isPending} onClick={() => ativar.mutate(undefined as never)}>Ativar o módulo</Button>}
     </Aviso>
   );
-  else if (!pode("view") && !(ccih && pode("ccih"))) corpo = <Aviso titulo="Sem acesso ao NVH" texto="Peça ao administrador a permissão “Ver o NVH” em Usuários e permissões." />;
+  else if (!pode("view") && !(ccih && pode("ccih"))) corpo = <Aviso titulo="Sem acesso ao NVH" texto="Peça ao administrador a permissão “Ver o NVH” em Permissões." />;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 px-3 py-4 sm:px-6">
