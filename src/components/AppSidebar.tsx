@@ -5,6 +5,7 @@ import {
   ClipboardList, Puzzle, ExternalLink, ShieldCheck, ShieldAlert, HardHat, History, Baby, BookOpen,
   ChevronDown, Trophy, AlertTriangle, LineChart, ListChecks, Settings2, Smartphone, SearchCheck,
 } from "lucide-react";
+import { NVH_MENU } from "@/modules/nvh/navigation";
 import { NavLink } from "@/components/NavLink";
 import { Icone3D } from "@/components/Icone3D";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -105,7 +106,7 @@ const publicSections = [
 /** Tom (matiz HSL) dos ícones 3D por seção do menu. */
 const MATIZ_SECAO: Record<string, number> = {
   Geral: 158, Auditorias: 199, Monitoramento: 346, Dashboards: 262, "Investigação": 24, "Relatórios": 42,
-Qualidade: 142, Ferramentas: 222, "Diagnóstico Situacional": 174, "Notificações ANVISA": 0, IA: 286,
+Qualidade: 142, Ferramentas: 222, "Diagnóstico Situacional": 174, "Vigilância (NVH)": 310, "Notificações ANVISA": 0, IA: 286,
   Admin: 215, Conta: 215,
 };
 
@@ -241,9 +242,13 @@ export function AppSidebar() {
     ],
   };
 
+  // NVH instalado também ganha seção própria
+  const nvhInstalado = installedTools.some((t) => t.tool_id === "nvh");
+  const nvhSection = { label: "Vigilância (NVH)", items: NVH_MENU };
+
   const toolsSection = {
     label: "Ferramentas",
-    items: installedTools.filter((t) => t.tool_id !== "diagnostico-situacional").map((tool) => ({
+    items: installedTools.filter((t) => t.tool_id !== "diagnostico-situacional" && t.tool_id !== "nvh").map((tool) => ({
       title: tool.name,
       url: tool.route,
       icon: SIDEBAR_ICON_MAP[tool.icon_name] ?? Package,
@@ -264,6 +269,7 @@ export function AppSidebar() {
       ...publicSections.map((s) => s.label),
       qualitySection.label,
       diagnosticoSection.label,
+      nvhSection.label,
       toolsSection.label,
       anvisaSection.label,
       ...iaSections.map((s) => s.label),
@@ -299,7 +305,7 @@ export function AppSidebar() {
               {section.items.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild isActive={location.pathname === item.url} tooltip={item.title} className="h-9 group-data-[collapsible=icon]:!p-1">
-                    <NavLink to={item.url} end={item.url === "/diagnostico-situacional"} className="group/nav relative rounded-lg transition-colors duration-200 hover:bg-sidebar-accent/60" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium shadow-[inset_2px_0_0_hsl(var(--sidebar-primary)),0_0_18px_-6px_hsl(var(--sidebar-primary)/0.45)]">
+                    <NavLink to={item.url} end={item.url === "/diagnostico-situacional" || item.url === "/nvh"} className="group/nav relative rounded-lg transition-colors duration-200 hover:bg-sidebar-accent/60" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium shadow-[inset_2px_0_0_hsl(var(--sidebar-primary)),0_0_18px_-6px_hsl(var(--sidebar-primary)/0.45)]">
                       <Icone3D icon={item.icon} matiz={MATIZ_SECAO[section.label] ?? 158} ativo={location.pathname === item.url} className="mr-1" />
                       {!collapsed && <span>{item.title}</span>}
                     </NavLink>
@@ -382,6 +388,9 @@ export function AppSidebar() {
 
         {/* Diagnóstico Situacional (quando instalado) */}
         {diagnosticoInstalado && renderSection(diagnosticoSection)}
+
+        {/* NVH (quando instalado) */}
+        {nvhInstalado && renderSection(nvhSection)}
 
         {/* Ferramentas instaladas */}
         {toolsSection.items.length > 0 && renderSection(toolsSection)}

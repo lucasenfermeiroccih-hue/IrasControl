@@ -28,6 +28,19 @@ const DiagPlanos = lazyPage(() => import("./modules/situational-diagnosis/pages/
 const DiagRelatorios = lazyPage(() => import("./modules/situational-diagnosis/pages/Relatorios.tsx"));
 const DiagModelos = lazyPage(() => import("./modules/situational-diagnosis/pages/Modelos.tsx"));
 const DiagConfiguracoes = lazyPage(() => import("./modules/situational-diagnosis/pages/Configuracoes.tsx"));
+const NvhPainel = lazyPage(() => import("./modules/nvh/pages/Painel.tsx"));
+const NvhPacientes = lazyPage(() => import("./modules/nvh/pages/Pacientes.tsx"));
+const NvhSinan = lazyPage(() => import("./modules/nvh/pages/Sinan.tsx"));
+const NvhSinanFicha = lazyPage(() => import("./modules/nvh/pages/SinanFicha.tsx"));
+const NvhGal = lazyPage(() => import("./modules/nvh/pages/Gal.tsx"));
+const NvhTransito = lazyPage(() => import("./modules/nvh/pages/Transito.tsx"));
+const NvhAntirrabicoPage = lazyPage(() => import("./modules/nvh/pages/AntirrabicoPage.tsx"));
+const NvhSemanas = lazyPage(() => import("./modules/nvh/pages/Semanas.tsx"));
+const NvhCasosCcih = lazyPage(() => import("./modules/nvh/pages/CasosCcih.tsx"));
+const NvhRotina = lazyPage(() => import("./modules/nvh/pages/Rotina.tsx"));
+const NvhConferencia = lazyPage(() => import("./modules/nvh/pages/Conferencia.tsx"));
+const NvhHistorico = lazyPage(() => import("./modules/nvh/pages/Historico.tsx"));
+const NvhConfiguracoes = lazyPage(() => import("./modules/nvh/pages/Configuracoes.tsx"));
 const SelectHospital = lazyPage(() => import("./pages/SelectHospital.tsx"));
 const Login = lazyPage(() => import("./pages/Login.tsx"));
 const Register = lazyPage(() => import("./pages/Register.tsx"));
@@ -208,6 +221,20 @@ const App = () => (
               <Route path="/diagnostico-situacional/relatorios" element={<DiagRelatorios />} />
               <Route path="/diagnostico-situacional/modelos" element={<DiagModelos />} />
               <Route path="/diagnostico-situacional/configuracoes" element={<DiagConfiguracoes />} />
+              <Route path="/nvh" element={<NvhPainel />} />
+              <Route path="/nvh/pacientes" element={<NvhPacientes />} />
+              <Route path="/nvh/sinan" element={<NvhSinan />} />
+              <Route path="/nvh/sinan/nova" element={<NvhSinanFicha />} />
+              <Route path="/nvh/sinan/:id" element={<NvhSinanFicha />} />
+              <Route path="/nvh/gal" element={<NvhGal />} />
+              <Route path="/nvh/transito" element={<NvhTransito />} />
+              <Route path="/nvh/antirrabico" element={<NvhAntirrabicoPage />} />
+              <Route path="/nvh/semanas" element={<NvhSemanas />} />
+              <Route path="/nvh/ccih" element={<NvhCasosCcih />} />
+              <Route path="/nvh/rotina" element={<NvhRotina />} />
+              <Route path="/nvh/conferencia" element={<NvhConferencia />} />
+              <Route path="/nvh/historico" element={<NvhHistorico />} />
+              <Route path="/nvh/configuracoes" element={<NvhConfiguracoes />} />
             </Route>
           </Route>
 
