@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
+import municipiosRj from "./data/municipios-rj.json";
+import { normalizar } from "./lib/sinan";
 import { juntar, mesmaPessoa, type Leitura, type LinhaLivro, type Livro } from "./lib/livro";
 import type { Contas, Filtros } from "./lib/painel";
 import type { Amostra, Antirrabico, BuscaAtiva, Carimbo, Config, FichaResumo, Historico, Notificacao, Paciente, PainelDados, SemanaFechada, Tarefa, Transito } from "./types";
@@ -72,9 +74,20 @@ export function usePacientes() {
   // o mapa guarda também os excluídos: registro antigo continua mostrando de quem é
   return { ...q, mapa: new Map((q.data ?? []).map((p) => [p.id, p])), ativos: (q.data ?? []).filter((p) => !p.excluido) };
 }
+/** Dados da unidade: o que o núcleo não configurou vem do cadastro do hospital. */
+async function lerConfig(hospitalId: string): Promise<Config> {
+  const [c, h] = await Promise.all([
+    ler<Config | null>(tabela("nvh_settings").select("*").eq("hospital_id", hospitalId).maybeSingle()),
+    ler<{ name: string; cnes: string | null; city: string | null; state: string | null } | null>(tabela("hospitals").select("name, cnes, city, state").eq("id", hospitalId).maybeSingle()).catch(() => null),
+  ]);
+  const municipio = c?.municipio || h?.city || null, cnes = h?.cnes?.replace(/\D/g, "");
+  return { hospital_id: hospitalId, email: null, gal_url: null, ...c, unidade: c?.unidade || h?.name || null, cnes: c?.cnes || (cnes?.length === 7 ? cnes : null), uf: (c?.municipio ? c.uf : h?.state || c?.uf) || "RJ", municipio,
+    municipio_ibge: c?.municipio_ibge || (municipiosRj as [string, string][]).find(([m]) => normalizar(m) === normalizar(municipio ?? ""))?.[1] || null };
+}
+export const lerMeuNome = async (userId: string) => (await ler<{ full_name: string | null } | null>(tabela("profiles").select("full_name").eq("user_id", userId).maybeSingle()))?.full_name ?? "";
 export function useConfig() {
   const { hospitalId } = useHospitalContext();
-  return useQuery({ queryKey: ["nvh", hospitalId, "config"], enabled: !!hospitalId, queryFn: () => ler<Config | null>(tabela("nvh_settings").select("*").eq("hospital_id", hospitalId).maybeSingle()) });
+  return useQuery({ queryKey: ["nvh", hospitalId, "config"], enabled: !!hospitalId, queryFn: () => lerConfig(hospitalId!) });
 }
 export function useCarimbo() {
   const { hospitalId } = useHospitalContext();
