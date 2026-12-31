@@ -79,9 +79,9 @@ function Numeros() {
         })}
       </section>
       <section className="space-y-2"><h2 className="font-semibold">Prazos do período</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{indicadores(filtradas, de, ate).map((i) => (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{indicadores(filtradas, de, ate, dados.data!.busca, h).map((i) => (
           <article key={i.titulo} className="relative flex flex-col gap-1.5 rounded-2xl border bg-card p-4 transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-primary/50">
-            <h3 className="text-sm font-medium"><Link to={`/nvh/dashboards/${i.para}${recorte}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">{i.titulo}</Link></h3>
+            <h3 className="text-sm font-medium">{i.para === "busca" && !nucleo ? i.titulo : <Link to={i.para === "busca" ? "/nvh/busca" : `/nvh/dashboards/${i.para}${recorte}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">{i.titulo}</Link>}</h3>
             <p className={cn("num-display leading-tight", i.valor === "Sem dados" ? "text-xl text-muted-foreground" : "text-3xl")}>{i.valor}</p>
             {i.parte != null && <span aria-hidden className="block h-2 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${i.parte * 100}%` }} /></span>}
             <p className="text-sm">{i.detalhe}</p><p className="mt-auto text-xs text-muted-foreground">{i.regra}</p>

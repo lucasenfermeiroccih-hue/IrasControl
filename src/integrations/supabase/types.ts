@@ -8961,6 +8961,8 @@ export type Database = {
         | "nurse_tech_scih"
         | "biologist"
         | "administrative"
+        | "nurse_tech_nvh"
+        | "coordinator_nvh"
       audit_item_status:
         | "compliant"
         | "non_compliant"
@@ -9126,6 +9128,8 @@ export const Constants = {
         "nurse_tech_scih",
         "biologist",
         "administrative",
+        "nurse_tech_nvh",
+        "coordinator_nvh",
       ],
       audit_item_status: [
         "compliant",

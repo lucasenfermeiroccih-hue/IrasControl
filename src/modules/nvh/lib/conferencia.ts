@@ -1,6 +1,7 @@
 /** Regras de conferência: o que está pendente ou não bate. */
 import type { Amostra, Antirrabico, FichaResumo, Paciente, SemanaFechada, Tarefa, Transito } from "../types";
 import { proximaDose } from "./antirrabico";
+import { limiteEncerrar } from "./encerramento";
 import { atrasada, DIAS_SEM_RESULTADO, situacao } from "./gal";
 import { br, diasEntre, nomeSemana, semanaDe, somaDias } from "./semana";
 import { normalizar } from "./sinan";
@@ -28,6 +29,9 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
       else if (n.prazo !== "imediato" && h >= 48) add("atencao", "SINAN", n.id, "Ficha sem envio há mais de 48 h", quem, para);
     }
     if (n.status === "pronta" && !n.carimbo_nome) add("atencao", "SINAN", n.id, "Ficha pronta sem carimbo", quem, para);
+    const limite = n.status === "encerrada" ? null : limiteEncerrar({ agravo_id: n.agravo_id, data: n.data_notificacao });
+    if (limite && hoje > limite) add("atencao", "SINAN", n.id, "Investigação fora do prazo de encerramento", `${quem} · venceu em ${br(limite)}`, para);
+    else if (limite && diasEntre(hoje, limite) <= 15) add("revisar", "SINAN", n.id, "Investigação perto do prazo de encerramento", `${quem} · encerrar até ${br(limite)}`, para);
     if (n.status === "enviada" && !n.recibo) add("revisar", "SINAN", n.id, "Enviada sem comprovante de recebimento", quem, para);
     if (!n.patient_id && !/surto|epizo|tracoma/.test(n.arquivo)) add("atencao", "SINAN", n.id, "Ficha sem paciente", quem, para);
     if (n.data_sintomas && n.data_sintomas > n.data_notificacao) add("critico", "SINAN", n.id, "Data do caso depois da notificação", `${quem} · ${br(n.data_sintomas)} > ${br(n.data_notificacao)}`, para);
@@ -75,7 +79,7 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
     if (p && p.prevista < hoje) add("critico", "Antirrábico", r.id, "Dose atrasada", `${nome.get(r.patient_id) ?? ""} · dia ${p.dia} previsto para ${br(p.prevista)}`, "/nvh/antirrabico");
     if (!r.notification_id) add("revisar", "Antirrábico", r.id, "Sem ficha do SINAN vinculada", nome.get(r.patient_id) ?? "", "/nvh/antirrabico");
   }
-  for (const t of d.tarefas) if (!t.feita_em && t.vence < hoje) add("atencao", "Rotina", t.id, "Tarefa atrasada", `${t.titulo} · ${br(t.vence)}`, "/nvh/rotina");
+  for (const t of d.tarefas) if (!t.feita_em && t.vence < hoje) add("atencao", "Rotina", t.id, "Tarefa atrasada", `${t.titulo} · ${br(t.vence)}`, "/nvh/kanban?prazo=atrasada");
 
   // semanas encerradas nas últimas quatro, só depois que o núcleo começou a usar o módulo
   const datas = [...d.notificacoes.map((n) => n.created_at), ...d.semanas.map((s) => s.fechada_em)].sort();

@@ -1,5 +1,8 @@
 /** Contas da visão geral: variação de cada área, pendências e indicadores de prazo. */
 import { ENVIO, PRAZO_SE, type AreaId, type AreaLocal } from "./areas";
+import type { PainelDados } from "../types";
+import { somaBusca } from "./busca";
+import { ENCERRA } from "./encerramento";
 import type { Filtros, LinhaPainel } from "./painel";
 import { diasEntre, somaDias } from "./semana";
 
@@ -48,13 +51,17 @@ export function pendentes(ls: Record<AreaLocal, LinhaPainel[]>, semData: { livro
 
 export interface Indicador { titulo: string; valor: string; parte: number | null; detalhe: string; regra: string; para: string }
 /** Indicadores de prazo do período. `parte` (0 a 1) desenha a barra; o que ainda está no prazo não conta contra o núcleo. */
-export function indicadores(ls: Record<AreaLocal, LinhaPainel[]>, de: string, ate: string): Indicador[] {
+export function indicadores(ls: Record<AreaLocal, LinhaPainel[]>, de: string, ate: string, busca: PainelDados["busca"] = [], hoje = ate): Indicador[] {
   const no = (a: AreaLocal) => ls[a].filter((l) => l.data >= de && l.data <= ate), sinan = no("sinan"), gal = no("gal"), sem = no("semanas");
   const parte = (ok: number, fora: number) => { const t = ok + fora; return { t, parte: t ? ok / t : null, valor: t ? `${fora ? Math.min(99, Math.round((ok / t) * 100)) : 100}%` : "Sem dados" }; };
   const no24 = tem(sinan, "envio24", ENVIO[0]), tarde = tem(sinan, "envio24", ENVIO[1]), parada = tem(sinan, "envio24", ENVIO[2]), espera = tem(sinan, "envio24", ENVIO[3]), i = parte(no24, tarde + parada);
   const dias = gal.flatMap((l) => (l.valor == null ? [] : [l.valor])), med = mediana(dias), ate15 = dias.filter((x) => x <= 15).length;
   const emDia = tem(sem, "prazo", PRAZO_SE[0]), s = parte(emDia, tem(sem, "prazo", PRAZO_SE[1]));
   const com = tem(sinan, "carimbo", "Carimbada"), c = parte(com, tem(sinan, "carimbo", "Sem carimbo"));
+  const noPrazo = tem(sinan, "encerra", ENCERRA[0]), depois = tem(sinan, "encerra", ENCERRA[1]), aberta = tem(sinan, "encerra", ENCERRA[2]), e = parte(noPrazo, depois + aberta);
+  // os dias contam desde a primeira busca registrada: antes disso o núcleo não usava esta tela
+  const inicio = busca.reduce<string | null>((m, b) => (!m || b.data < m ? b.data : m), null), d0 = inicio && inicio > de ? inicio : de, d1 = ate > hoje ? hoje : ate;
+  const total = inicio && d0 <= d1 ? diasEntre(d0, d1) + 1 : 0, comBusca = somaBusca(busca.filter((b) => b.data >= de && b.data <= d1)), b = parte(comBusca.dias, Math.max(0, total - comBusca.dias));
   const de2 = (n: number, t: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} de ${t.toLocaleString("pt-BR")} ${t === 1 ? um : varios}`;
   return [
     { titulo: "Imediatas enviadas em até 24 horas", valor: i.valor, parte: i.parte, para: "sinan", regra: "Da suspeita até o envio registrado no sistema",
@@ -65,5 +72,9 @@ export function indicadores(ls: Record<AreaLocal, LinhaPainel[]>, de: string, at
       detalhe: s.t ? de2(emDia, s.t, "semana", "semanas") : "Nenhuma semana com prazo vencido no período" },
     { titulo: "Fichas com carimbo", valor: c.valor, parte: c.parte, para: "sinan", regra: "Fichas prontas, enviadas ou encerradas; rascunho não conta",
       detalhe: c.t ? de2(com, c.t, "ficha", "fichas") : "Nenhuma ficha pronta no período" },
+    { titulo: "Investigações encerradas no prazo", valor: e.valor, parte: e.parte, para: "sinan", regra: "Até 60 ou 180 dias depois da notificação, conforme o agravo no Manual do SINAN",
+      detalhe: [e.t ? de2(noPrazo, e.t, "ficha", "fichas") : "Nenhuma ficha com prazo vencido ou encerrada no período", aberta && `${aberta} ${aberta === 1 ? "aberta" : "abertas"} fora do prazo`].filter(Boolean).join(" · ") },
+    { titulo: "Dias com busca ativa", valor: b.valor, parte: b.parte, para: "busca", regra: "A busca ativa de casos é diária na vigilância hospitalar; conta desde o primeiro registro",
+      detalhe: b.t ? `${de2(comBusca.dias, b.t, "dia", "dias")} · ${comBusca.achados.toLocaleString("pt-BR")} ${comBusca.achados === 1 ? "suspeito" : "suspeitos"}, ${comBusca.notificados.toLocaleString("pt-BR")} ${comBusca.notificados === 1 ? "notificado" : "notificados"}` : "Nenhuma busca registrada no período" },
   ];
 }

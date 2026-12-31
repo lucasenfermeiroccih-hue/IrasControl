@@ -6,7 +6,7 @@ import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { juntar, mesmaPessoa, type Leitura, type LinhaLivro, type Livro } from "./lib/livro";
 import type { Contas, Filtros } from "./lib/painel";
-import type { Amostra, Antirrabico, Carimbo, Config, FichaResumo, Historico, Notificacao, Paciente, PainelDados, SemanaFechada, Tarefa, Transito } from "./types";
+import type { Amostra, Antirrabico, BuscaAtiva, Carimbo, Config, FichaResumo, Historico, Notificacao, Paciente, PainelDados, SemanaFechada, Tarefa, Transito } from "./types";
 
 interface Resultado { data: unknown; error: { message: string; code?: string } | null }
 // As tabelas novas ainda não estão nos tipos gerados: um único ponto de conversão.
@@ -30,13 +30,13 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
 
 export interface Tabelas {
   nvh_patients: Paciente; nvh_notifications: Notificacao; nvh_samples: Amostra; nvh_traffic: Transito; nvh_rabies: Antirrabico;
-  nvh_weeks: SemanaFechada; nvh_tasks: Tarefa;
+  nvh_weeks: SemanaFechada; nvh_tasks: Tarefa; nvh_rounds: BuscaAtiva;
 }
 // a lista não traz as respostas nem a imagem do carimbo: com milhares de fichas pesaria megabytes
 const LEVE = "id, hospital_id, patient_id, agravo_id, agravo, cid, arquivo, prazo, data_notificacao, data_sintomas, epi_year, epi_week, detectado_em, detectado_como, setor, status, numero_sinan, enviada_em, recibo, encerrada_em, cancelada_motivo, observacoes, carimbada_em, carimbo_nome:carimbo->>nome, ccih, ccih_nota, ccih_ciente_em, ccih_retorno, created_at";
 const ORDEM: Record<keyof Tabelas, [string, boolean]> = {
   nvh_patients: ["nome", true], nvh_notifications: ["data_notificacao", false], nvh_samples: ["created_at", false], nvh_traffic: ["ocorrencia", false],
-  nvh_rabies: ["exposicao", false], nvh_weeks: ["fechada_em", false], nvh_tasks: ["vence", true],
+  nvh_rabies: ["exposicao", false], nvh_weeks: ["fechada_em", false], nvh_tasks: ["vence", true], nvh_rounds: ["data", false],
 };
 
 type Linha<K extends keyof Tabelas> = K extends "nvh_notifications" ? FichaResumo : Tabelas[K];
@@ -104,6 +104,7 @@ export async function reabrirSemana(hospitalId: string, ano: number, semana: num
 }
 export const registrarEnvioSemana = (hospitalId: string, ano: number, semana: number, destino: "municipio" | "estado", recibo: string) =>
   rpc<null>("nvh_week_sent", { p_hospital: hospitalId, p_ano: ano, p_semana: semana, p_destino: destino, p_recibo: recibo.trim() || null });
+export const excluirBusca = (id: string) => ler<null>(tabela("nvh_rounds").delete().eq("id", id));
 export const excluirTarefa = (id: string) => ler<null>(tabela("nvh_tasks").delete().eq("id", id));
 
 // ---- Livro de agravos e de trauma: 20 mil linhas por ano, então busca e conta no servidor
@@ -151,7 +152,10 @@ export function usePainelLivro(livro: Livro, de: string, ate: string, filtros: F
 /** O que os painéis contam das outras áreas: o servidor já manda sem nada que identifique a pessoa. */
 export function usePainelDados(ativo = true) {
   const { hospitalId } = useHospitalContext();
-  return useQuery({ queryKey: ["nvh", hospitalId, "painel-dados"], enabled: ativo && !!hospitalId, staleTime: 30_000, queryFn: () => rpc<PainelDados>("nvh_painel_dados", { p_hospital: hospitalId }) });
+  return useQuery({ queryKey: ["nvh", hospitalId, "painel-dados"], enabled: ativo && !!hospitalId, staleTime: 30_000, queryFn: async (): Promise<PainelDados> => {
+    const [d, busca] = await Promise.all([rpc<Omit<PainelDados, "busca">>("nvh_painel_dados", { p_hospital: hospitalId }), rpc<PainelDados["busca"]>("nvh_painel_busca", { p_hospital: hospitalId })]);
+    return { ...d, busca };
+  } });
 }
 /** Linhas do livro e do trauma com o mesmo nome (sem ligar para acento) ou o mesmo prontuário. */
 export function useLivroDoPaciente(p?: Paciente) {

@@ -9,7 +9,7 @@ import { lerLivro, POR_PAGINA, useAcao, useLivro, useNvh, useResumoLivro, type F
 import { ImportarDialog, LinhaDialog } from "../components/LivroDialogs";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { Falha, Lista, Selo, Vazio } from "../components/ui";
-import { EVOLUCOES, paraPlanilha, type LinhaLivro, type Livro as TipoLivro, COLUNAS_LIVRO, SETORES } from "../lib/livro";
+import { abasDoLivro, EVOLUCOES, type LinhaLivro, type Livro as TipoLivro, COLUNAS_LIVRO, SETORES } from "../lib/livro";
 import { SEXO } from "../lib/listas";
 import { Filtros } from "../components/filtros";
 import { exportarPdf } from "../lib/pdf";
@@ -38,7 +38,7 @@ export default function Livro({ livro }: { livro: TipoLivro }) {
   const exportar = useAcao(async (tipo: "xlsx" | "pdf") => {
     const linhas = (await lerLivro(hospitalId!, livro, f)).reverse(); // na planilha, a mais antiga vem primeiro
     if (!linhas.length) throw new Error("Nada para exportar com estes filtros.");
-    if (tipo === "xlsx") return baixar(criarXlsx([{ nome: livro === "agravos" ? "Anual" : "Trauma", linhas: paraPlanilha(livro, linhas) }]), `${arquivo}.xlsx`);
+    if (tipo === "xlsx") return baixar(criarXlsx(abasDoLivro(livro, linhas)), `${arquivo}.xlsx`);
     if (linhas.length > 3000) throw new Error("São mais de 3.000 linhas: escolha uma semana ou um mês para o PDF, ou use a planilha.");
     await exportarPdf({ hospitalId: hospitalId!, hospitalName, titulo: `${titulo}: ${recorte}`, arquivo: `${arquivo}.pdf`, recibo: livro === "agravos",
       colunas: ([["Data", 7], ["Paciente", 22], ["BAM/Pront.", 9], ["Idade", 5], ["Sexo", 4], [livro === "agravos" ? "Agravo" : "Ocorrência", 22], ["Município", 11], [livro === "agravos" ? "Evolução" : "Internação", 9], ["Observação", 16]] as [string, number][]).map(([title, weight]) => ({ title, weight })),
@@ -50,7 +50,7 @@ export default function Livro({ livro }: { livro: TipoLivro }) {
     <NvhShell titulo={titulo} descricao={livro === "agravos" ? "Uma linha por notificação. As fichas do SINAN entram sozinhas" : "Atendimentos do trauma: trânsito, quedas e agressões"}
       acoes={<>
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" disabled={!total || exportar.isPending}><FileDown className="mr-1 h-4 w-4" />{exportar.isPending ? "Gerando…" : "Exportar"}</Button></DropdownMenuTrigger>
-          <DropdownMenuContent><DropdownMenuItem onClick={() => exportar.mutate("xlsx")}>Planilha (mesmas colunas)</DropdownMenuItem><DropdownMenuItem onClick={() => exportar.mutate("pdf")}>PDF</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+          <DropdownMenuContent><DropdownMenuItem onClick={() => exportar.mutate("xlsx")}>Planilha (igual à do núcleo)</DropdownMenuItem><DropdownMenuItem onClick={() => exportar.mutate("pdf")}>PDF</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         {pode("edit") && <><Button variant="outline" onClick={() => setImp(true)}><Upload className="mr-1 h-4 w-4" />Importar planilha</Button><Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Incluir</Button></>}
       </>}>
       <Filtros algum={temFiltro} limpar={() => { setBusca(""); setSp({ ano: String(ano) }, { replace: true }); }}>

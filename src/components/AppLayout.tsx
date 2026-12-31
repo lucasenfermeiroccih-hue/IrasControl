@@ -1,5 +1,5 @@
 import { useState, useEffect, Suspense } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { LogOut, Settings, UserCircle, Trophy } from "lucide-react";
@@ -14,6 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuthReady } from "@/hooks/useAuthReady";
+import { inicioDe, podeAbrir, useEscopo } from "@/hooks/useEscopo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CarregandoTela } from "@/components/CarregandoTela";
 import { GamificacaoChip } from "@/components/gamificacao/GamificacaoChip";
@@ -25,12 +26,17 @@ const ROLE_LABELS: Record<string, string> = {
   nurse_ccih: "Enfermeiro(a) CCIH",
   doctor: "Médico(a)",
   lab_tech: "Técnico Lab.",
+  nurse_tech_nvh: "Téc. Enfermagem NVH",
+  coordinator_nvh: "Coordenação do NVH",
   viewer: "Visualizador",
 };
 
 export function AppLayout() {
   const navigate = useNavigate();
   const { user: authUser, isReady } = useAuthReady();
+  const escopo = useEscopo();
+  const { pathname } = useLocation();
+  const daCcih = !!escopo && escopo !== "nvh"; // reuniões e pontos são da CCIH
   const [profile, setProfile] = useState<{
     full_name: string;
     email: string;
@@ -100,9 +106,9 @@ export function AppLayout() {
               </span>
             </div>
             <div className="flex items-center gap-1.5 md:gap-2">
-              <GamificacaoChip />
+              {daCcih && <GamificacaoChip />}
               <ThemeToggle />
-              <MeetingAlertsBell />
+              {daCcih && <MeetingAlertsBell />}
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -144,14 +150,14 @@ export function AppLayout() {
                       <UserCircle className="h-4 w-4 mr-2" />
                       Meu Perfil
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/conquistas")}>
+                    {daCcih && <DropdownMenuItem onClick={() => navigate("/conquistas")}>
                       <Trophy className="h-4 w-4 mr-2" />
                       Conquistas
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigate("/admin/settings")}>
+                    </DropdownMenuItem>}
+                    {escopo === "total" && <DropdownMenuItem onClick={() => navigate("/admin/settings")}>
                       <Settings className="h-4 w-4 mr-2" />
                       Configurações
-                    </DropdownMenuItem>
+                    </DropdownMenuItem>}
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
@@ -164,7 +170,7 @@ export function AppLayout() {
           </header>
           <main className="relative z-10 flex-1 overflow-auto p-2 sm:p-3 md:p-6">
             <Suspense fallback={<CarregandoTela />}>
-              <Outlet />
+              {!escopo ? <CarregandoTela /> : podeAbrir(escopo, pathname) ? <Outlet /> : <Navigate to={inicioDe(escopo)} replace />}
             </Suspense>
           </main>
         </div>

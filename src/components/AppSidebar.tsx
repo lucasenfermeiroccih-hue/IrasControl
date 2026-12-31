@@ -12,6 +12,7 @@ import { Icone3D } from "@/components/Icone3D";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useEscopo } from "@/hooks/useEscopo";
 import { useAuthReady } from "@/hooks/useAuthReady";
 import { Button } from "@/components/ui/button";
 import { clearAllSelectedHospitalIds, getSelectedHospitalId } from "@/lib/selectedHospital";
@@ -158,6 +159,7 @@ export function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isReady } = useAuthReady();
+  const escopo = useEscopo();
   const [isAdmin, setIsAdmin] = useState(false);
   const [hospitalName, setHospitalName] = useState("");
   const [hospitalType, setHospitalType] = useState("");
@@ -340,7 +342,7 @@ export function AppSidebar() {
               <span className="block font-display text-[17px] font-semibold tracking-tight text-sidebar-accent-foreground">
                 IRAS<span className="text-sidebar-primary">Control</span>
               </span>
-              <span className="label-mono block text-[9px] text-sidebar-foreground/50">CCIH · vigilância ativa</span>
+              <span className="label-mono block text-[9px] text-sidebar-foreground/50">{escopo === "nvh" ? "NVH" : "CCIH"} · vigilância ativa</span>
             </div>
           )}
         </div>
@@ -366,13 +368,17 @@ export function AppSidebar() {
           </div>
         )}
 
+        {/* Técnica do NVH: só o núcleo */}
+        {escopo === "nvh" && <>{renderSection(nvhSection)}{renderSection({ label: "Dashboards", items: NVH_PAINEIS })}{renderSection(userOnlySection)}</>}
+
+        {!!escopo && escopo !== "nvh" && <>
         {/* Geral → Relatórios */}
         {publicSections.map((s) => renderSection(comPaineis(s)))}
 
 
 
         {/* Maternidade — visível somente para hospitais do tipo maternidade */}
-        {hospitalType === "maternidade" && (
+        {escopo === "total" && hospitalType === "maternidade" && (
           <SidebarGroup>
             <SidebarGroupLabel className="label-mono text-[10px] text-sidebar-foreground/45">Maternidade</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -394,13 +400,13 @@ export function AppSidebar() {
         {renderSection(qualitySection)}
 
         {/* Diagnóstico Situacional (quando instalado) */}
-        {diagnosticoInstalado && renderSection(diagnosticoSection)}
+        {escopo === "total" && diagnosticoInstalado && renderSection(diagnosticoSection)}
 
         {/* NVH (quando instalado) */}
         {nvhInstalado && !soPaineis && renderSection(nvhSection)}
 
         {/* Ferramentas instaladas */}
-        {toolsSection.items.length > 0 && renderSection(toolsSection)}
+        {escopo === "total" && toolsSection.items.length > 0 && renderSection(toolsSection)}
 
         {/* Notificações ANVISA/PLACON */}
         {renderSection(anvisaSection)}
@@ -410,7 +416,7 @@ export function AppSidebar() {
         {iaSections.map(renderSection)}
 
         {/* Guardião Hospitalar */}
-        <SidebarGroup>
+        {escopo === "total" && <SidebarGroup>
           <SidebarGroupLabel className="label-mono text-[10px] text-sidebar-foreground/45">Integrações</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -430,10 +436,11 @@ export function AppSidebar() {
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
-        </SidebarGroup>
+        </SidebarGroup>}
 
         {/* Admin / Conta */}
         {renderSection(accountSection)}
+        </>}
       </SidebarContent>
       <SidebarFooter className="p-3 space-y-2">
         {multiHospital && (

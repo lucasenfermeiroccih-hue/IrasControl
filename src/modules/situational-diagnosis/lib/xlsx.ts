@@ -5,7 +5,8 @@
  */
 import { strToU8, zipSync } from "fflate";
 
-export type Celula = string | number | null | undefined;
+/** `dia` ("aaaa-mm-dd") e `hora` ("hh:mm") saem como data e hora do Excel, que ordena e filtra. */
+export type Celula = string | number | null | undefined | { dia: string } | { hora: string };
 export interface Aba { nome: string; linhas: Celula[][]; larguras?: number[] }
 
 // caracteres de controle proibidos em XML 1.0 (mantém \t \n \r)
@@ -44,8 +45,12 @@ export function nomesDeAba(nomes: string[]): string[] {
   });
 }
 
+const serie = (v: { dia: string } | { hora: string }) => "dia" in v ? Date.parse(`${v.dia}T00:00:00Z`) / 86_400_000 + 25569
+  : (([h, m]) => (h * 60 + m) / 1440)(v.hora.split(":").map(Number));
+
 function celula(v: Celula, ref: string, cabecalho: boolean): string {
   if (v === null || v === undefined || v === "") return "";
+  if (typeof v === "object") return `<c r="${ref}" s="${"dia" in v ? 2 : 3}"><v>${serie(v)}</v></c>`;
   const s = cabecalho ? ' s="1"' : "";
   if (typeof v === "number") {
     if (!Number.isFinite(v)) return "";
@@ -58,7 +63,7 @@ function planilha(a: Aba): string {
   const maxCol = a.linhas.reduce((m, l) => Math.max(m, l.length), 0);
   const larguras = Array.from({ length: maxCol }, (_, i) => {
     if (a.larguras?.[i]) return a.larguras[i];
-    const maior = a.linhas.reduce((m, l) => Math.max(m, String(l[i] ?? "").length), 0);
+    const maior = a.linhas.reduce((m, l) => Math.max(m, (typeof l[i] === "object" && l[i] ? 10 : String(l[i] ?? "").length)), 0);
     return Math.min(60, Math.max(8, maior + 2));
   });
   const cols = maxCol ? `<cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
@@ -81,7 +86,7 @@ export function criarXlsx(abas: Aba[]): Uint8Array {
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${lista.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${lista.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
     "xl/styles.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`),
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="20" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`),
   };
   lista.forEach((a, i) => { arquivos[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(planilha(a)); });
   return zipSync(arquivos, { level: 6 });

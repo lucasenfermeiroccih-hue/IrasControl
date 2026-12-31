@@ -2,6 +2,7 @@
 import { AlertTriangle, Ambulance, BedDouble, CheckCircle2, Clock, FileText, FlaskConical, HeartPulse, Send, ShieldAlert, Syringe, XCircle, type LucideIcon } from "lucide-react";
 import type { PainelDados } from "../types";
 import { proximaDose } from "./antirrabico";
+import { ENCERRA, encerramento } from "./encerramento";
 import { atrasada, situacao, SITUACAO } from "./gal";
 import { STATUS_ROTULO } from "./listas";
 import { FAIXAS, faixa, type LinhaPainel } from "./painel";
@@ -34,7 +35,7 @@ export const AREAS: Area[] = [
     quadros: [["agravo", "Agravo"], ["evolucao", "Evolução"], ["setor", "Setor que notificou"], ...PESSOA, ["bairro", "Bairro"]] },
   { id: "sinan", titulo: "SINAN", descricao: "Fichas feitas no sistema, pela data da notificação", lista: "/nvh/fichas", unidade: "fichas",
     kpis: [k("Imediatas por enviar", "pendencia", "Imediata por enviar", AlertTriangle, 0, true), k("Outras por enviar", "pendencia", "Outra por enviar", FileText, 42), k("Sem carimbo", "carimbo", "Sem carimbo", ShieldAlert, 262)],
-    quadros: [["agravo", "Agravo"], ["situacao", "Situação"], ["pendencia", "Envio"], ["envio24", "Prazo da imediata", ENVIO], ["prazo", "Prazo"], ["setor", "Setor"], ["como", "Como foi detectado"], ["carimbo", "Carimbo"], ["ccih", "CCIH"], ...PESSOA] },
+    quadros: [["agravo", "Agravo"], ["situacao", "Situação"], ["pendencia", "Envio"], ["envio24", "Prazo da imediata", ENVIO], ["encerra", "Encerramento da investigação", ENCERRA], ["prazo", "Prazo"], ["setor", "Setor"], ["como", "Como foi detectado"], ["carimbo", "Carimbo"], ["ccih", "CCIH"], ...PESSOA] },
   { id: "gal", titulo: "GAL / LACEN", descricao: "Exames enviados ao LACEN, pela data da notificação", lista: "/nvh/gal", unidade: "exames",
     kpis: [k("Aguardando resultado", "situacao", SITUACAO.enviada, FlaskConical, 262), k("Há mais de 15 dias", "atraso", "Há mais de 15 dias", AlertTriangle, 0, true), k("Com resultado", "situacao", SITUACAO.resultado, CheckCircle2, 142)],
     quadros: [["exame", "Exame"], ["situacao", "Situação"], ["resultado", "Resultado"], ["tempo", "Do envio até o resultado", [...PRAZOS, "Sem as duas datas"]], ["atraso", "Espera"], ["rejeicao", "Motivo da rejeição"], ["internacao", "Internação"], ["desfecho", "Desfecho"], ...PESSOA] },
@@ -57,9 +58,9 @@ const NI = "Não informado";
 type Pessoa = { data: string; sexo: string | null; municipio: string | null; idade: number | null };
 const pessoa = (p: Pessoa) => ({ sexo: p.sexo === "M" ? "Masculino" : p.sexo === "F" ? "Feminino" : NI, faixa: faixa({ nascimento: null, idade: p.idade, idade_unidade: "4" }, p.data), municipio: p.municipio || NI });
 
-export const linhasSinan = (ns: PainelDados["sinan"], agora: number): LinhaPainel[] => ns.map((n) => {
+export const linhasSinan = (ns: PainelDados["sinan"], agora: number, hoje: string): LinhaPainel[] => ns.map((n) => {
   const falta = n.status === "rascunho" || n.status === "pronta", h = ((n.enviada_em ? Date.parse(n.enviada_em) : agora) - Date.parse(n.detectado_em)) / 3_600_000;
-  return { data: n.data, d: { ...pessoa(n), agravo: n.agravo, situacao: STATUS_ROTULO[n.status], prazo: PRAZO_ROTULO[n.prazo], setor: n.setor?.trim() || NI, como: n.detectado_como || NI,
+  return { data: n.data, d: { ...pessoa(n), agravo: n.agravo, situacao: STATUS_ROTULO[n.status], prazo: PRAZO_ROTULO[n.prazo], setor: n.setor?.trim() || NI, como: n.detectado_como || NI, encerra: encerramento(n, hoje),
     pendencia: !falta ? "Enviada" : n.prazo === "imediato" ? "Imediata por enviar" : "Outra por enviar", ccih: n.ccih ? "Compartilhada" : "Não compartilhada",
     envio24: n.prazo !== "imediato" ? ENVIO[5] : falta ? (h > HORAS_META ? ENVIO[2] : ENVIO[3]) : !n.enviada_em ? ENVIO[4] : h <= HORAS_META ? ENVIO[0] : ENVIO[1],
     carimbo: n.status === "rascunho" ? "Ainda em rascunho" : n.carimbada ? "Carimbada" : "Sem carimbo" } };
@@ -98,4 +99,4 @@ export function linhasSemanas(ws: PainelDados["semanas"], inicio: string | null,
 /** As linhas de cada área que não é contada no servidor. */
 export type AreaLocal = Exclude<AreaId, "livro" | "trauma">;
 export const linhasDe = (d: PainelDados, agora: number, hoje: string): Record<AreaLocal, LinhaPainel[]> => ({
-  sinan: linhasSinan(d.sinan, agora), gal: linhasGal(d.gal, hoje), transito: linhasTransito(d.transito), antirrabico: linhasRaiva(d.antirrabico, hoje), semanas: linhasSemanas(d.semanas, d.inicio_uso, hoje) });
+  sinan: linhasSinan(d.sinan, agora, hoje), gal: linhasGal(d.gal, hoje), transito: linhasTransito(d.transito), antirrabico: linhasRaiva(d.antirrabico, hoje), semanas: linhasSemanas(d.semanas, d.inicio_uso, hoje) });

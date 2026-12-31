@@ -87,7 +87,7 @@ BEGIN
   RETURN jsonb_build_object(
     'inicio_uso', (SELECT min(x)::date FROM (SELECT min(created_at) AT TIME ZONE 'America/Sao_Paulo' x FROM public.nvh_notifications WHERE hospital_id = p_hospital
         UNION ALL SELECT min(fechada_em) AT TIME ZONE 'America/Sao_Paulo' FROM public.nvh_weeks WHERE hospital_id = p_hospital) y),
-    'sinan', (SELECT coalesce(jsonb_agg(public.nvh_painel_pessoa(p.sexo, p.municipio, p.nascimento, p.idade::int, p.idade_unidade, n.data_notificacao) || jsonb_build_object('data', n.data_notificacao, 'agravo', n.agravo, 'status', n.status, 'prazo', n.prazo,
+    'sinan', (SELECT coalesce(jsonb_agg(public.nvh_painel_pessoa(p.sexo, p.municipio, p.nascimento, p.idade::int, p.idade_unidade, n.data_notificacao) || jsonb_build_object('data', n.data_notificacao, 'agravo_id', n.agravo_id, 'agravo', n.agravo, 'encerrada_em', n.encerrada_em, 'status', n.status, 'prazo', n.prazo,
         'setor', n.setor, 'detectado_como', n.detectado_como, 'detectado_em', n.detectado_em, 'enviada_em', n.enviada_em, 'carimbada', n.carimbo IS NOT NULL, 'ccih', n.ccih) ORDER BY n.data_notificacao), '[]'::jsonb)
         FROM public.nvh_notifications n LEFT JOIN public.nvh_patients p ON p.id = n.patient_id WHERE n.hospital_id = p_hospital AND n.status <> 'cancelada'),
     'gal', (SELECT coalesce(jsonb_agg(public.nvh_painel_pessoa(p.sexo, p.municipio, p.nascimento, p.idade::int, p.idade_unidade, s.dia) || jsonb_build_object('data', s.dia, 'exame', s.exame, 'local', s.municipio, 'internacao', s.internacao, 'desfecho', s.desfecho,

@@ -38,8 +38,8 @@ describe("painéis do NVH", () => {
   });
   it("as linhas de cada área trazem todos os quadros e números, sem os excluídos", () => {
     const eu = { sexo: "F", municipio: "CIDADE", idade: 36 };
-    const mostra = linhasDe({ inicio_uso: "2026-11-30",
-      sinan: [{ ...eu, data: "2026-12-01", agravo: "Dengue", status: "pronta", prazo: "imediato", setor: null, detectado_como: null, detectado_em: "2026-12-01T10:00:00Z", enviada_em: null, ccih: false, carimbada: false }],
+    const mostra = linhasDe({ inicio_uso: "2026-11-30", busca: [],
+      sinan: [{ ...eu, data: "2026-12-01", agravo_id: "dengue", encerrada_em: null, agravo: "Dengue", status: "pronta", prazo: "imediato", setor: null, detectado_como: null, detectado_em: "2026-12-01T10:00:00Z", enviada_em: null, ccih: false, carimbada: false }],
       gal: [{ ...eu, data: "2026-12-01", exame: "Dengue", local: null, internacao: null, desfecho: null, coleta: null, envio: "2026-12-01", liberacao: null, resultado: null, rejeitada_motivo: null }],
       transito: [{ ...eu, data: "2026-12-06", enviado: false, dados: { "184X2571": "AO03", "185X2603": "AO05" } }],
       antirrabico: [{ ...eu, data: "2026-12-01", especie: "Canina", tipo_exposicao: null, gravidade: null, animal_condicao: null, conduta: null, soro: false, status: "em_andamento", doses: [{ dia: 0, prevista: "2026-12-01", aplicada: null }] }],
@@ -88,19 +88,19 @@ describe("visão geral", () => {
     expect([mediana([]), mediana([9, 1, 3]), mediana([1, 2])]).toEqual([null, 3, 1.5]);
   });
   const base = { data: "2026-12-10", sexo: "F", municipio: "CIDADE", idade: 30 };
-  const s = (x: Partial<PainelDados["sinan"][number]>) => ({ ...base, agravo: "X", status: "enviada" as const, prazo: "imediato" as const, setor: null, detectado_como: null, detectado_em: "2026-12-10T10:00:00Z", enviada_em: "2026-12-11T10:00:00Z", ccih: false, carimbada: true, ...x });
+  const s = (x: Partial<PainelDados["sinan"][number]>) => ({ ...base, agravo_id: "x", encerrada_em: null, agravo: "X", status: "enviada" as const, prazo: "imediato" as const, setor: null, detectado_como: null, detectado_em: "2026-12-10T10:00:00Z", enviada_em: "2026-12-11T10:00:00Z", ccih: false, carimbada: true, ...x });
   const g = (envio: string, liberacao: string | null) => ({ ...base, exame: "X", local: null, internacao: null, desfecho: null, coleta: null, envio, liberacao, resultado: liberacao && "N", rejeitada_motivo: null });
-  const ls = { sinan: linhasSinan([s({}), s({ enviada_em: "2026-12-11T10:01:00Z" }), s({ status: "pronta", enviada_em: null, carimbada: false }), s({ status: "rascunho", enviada_em: null, detectado_em: "2026-12-30T20:00:00Z", carimbada: false, sexo: "M" }), s({ prazo: "semanal" }), s({ data: "2025-01-01" })], Date.parse("2026-12-31T10:00:00Z")),
+  const ls = { sinan: linhasSinan([s({}), s({ enviada_em: "2026-12-11T10:01:00Z" }), s({ status: "pronta", enviada_em: null, carimbada: false }), s({ status: "rascunho", enviada_em: null, detectado_em: "2026-12-30T20:00:00Z", carimbada: false, sexo: "M" }), s({ prazo: "semanal" }), s({ data: "2025-01-01" })], Date.parse("2026-12-31T10:00:00Z"), "2026-12-31"),
     gal: linhasGal([g("2026-12-01", "2026-12-05"), g("2026-12-01", "2026-12-21"), g("2026-12-01", null)], "2026-12-31"), transito: [], antirrabico: [],
     semanas: linhasSemanas([{ ano: 2026, semana: 49, negativa: false, fechada: "2026-12-14", municipio: "2026-12-15", estado: "2026-12-15" }, { ano: 2026, semana: 40, negativa: true, fechada: "2026-12-01", municipio: null, estado: null }], "2026-12-07", "2026-12-28") };
   it("indicadores: o que ainda está no prazo não conta contra o núcleo", () => {
-    const [im, gal, sem, car] = indicadores(ls, "2026-12-01", "2026-12-31");
+    const por = Object.fromEntries(indicadores(ls, "2026-12-01", "2026-12-31").map((x) => [x.titulo, x])), [im, gal, sem] = Object.values(por), car = Object.values(por).find((x) => x.detalhe === "3 de 4 fichas")!;
     expect([im.valor, im.detalhe]).toEqual(["33%", "1 de 3 fichas · 1 sem envio e fora do prazo · 1 ainda no prazo"]);
     expect([gal.valor, gal.detalhe]).toEqual(["12 dias", "1 de 2 exames em até 15 dias"]);
     // SE 49 em dia, SE 50 vencida e SE 51 ainda no prazo
     expect([sem.valor, sem.detalhe]).toEqual(["50%", "1 de 2 semanas"]);
     expect([car.valor, car.detalhe]).toEqual(["75%", "3 de 4 fichas"]);
-    expect(indicadores(ls, "2024-01-01", "2024-01-31").map((x) => x.valor)).toEqual(Array(4).fill("Sem dados"));
+    expect(indicadores(ls, "2024-01-01", "2024-01-31").map((x) => x.valor)).toEqual(Array(6).fill("Sem dados"));
   });
   it("pendência vale para qualquer data; filtro de pessoa não mexe nas semanas", () => {
     const p = pendentes(ls, { livro: 1, trauma: 0 });

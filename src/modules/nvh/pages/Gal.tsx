@@ -14,7 +14,7 @@ import { mesesDe, opcoesDe } from "../lib/painel";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
 import { CampoForm, EscolherXlsx, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
-import { atrasada, colarDoXlsx, COLUNAS, criarCsv, EXAMES, idadeTexto, lerColado, linhaPlanilha, REJEICOES, situacao, SITUACAO, type LinhaColada, type Situacao } from "../lib/gal";
+import { abasLacen, atrasada, colarDoXlsx, COLUNAS, criarCsv, EXAMES, idadeTexto, lerColado, linhaPlanilha, REJEICOES, situacao, SITUACAO, type LinhaColada, type Situacao } from "../lib/gal";
 import { exportarPdf } from "../lib/pdf";
 import { abrirXlsx } from "../lib/planilha";
 import { br, hoje, idadeEm } from "../lib/semana";
@@ -62,7 +62,8 @@ export default function Gal() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" disabled={!lista.length}><FileDown className="mr-1 h-4 w-4" />Exportar</Button></DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuItem onClick={() => baixar(criarXlsx([{ nome: "GAL", linhas: [COLUNAS, ...linhas()] }]), `gal-${hoje()}.xlsx`)}>Planilha (Excel)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => baixar(criarXlsx(abasLacen([...lista].sort((x, y) => (x.data_notificacao ?? "").localeCompare(y.data_notificacao ?? "")).map((a) => ({ a, p: mapa.get(a.patient_id), idade: idadeDe(mapa.get(a.patient_id), a.data_notificacao) })))), `lacen-${hoje()}.xlsx`)}>Planilha (igual à do núcleo)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => baixar(criarXlsx([{ nome: "GAL", linhas: [COLUNAS, ...linhas()] }]), `gal-${hoje()}.xlsx`)}>Planilha completa (coleta, envio e liberação)</DropdownMenuItem>
             <DropdownMenuItem onClick={() => baixar(new TextEncoder().encode(criarCsv([COLUNAS, ...linhas()])), `gal-${hoje()}.csv`, "text/csv;charset=utf-8")}>CSV</DropdownMenuItem>
             <DropdownMenuItem onClick={() => expPdf.mutate(undefined as never)}>PDF</DropdownMenuItem>
           </DropdownMenuContent>
