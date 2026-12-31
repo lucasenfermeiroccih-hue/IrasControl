@@ -60,7 +60,7 @@ export interface Antirrabico {
 }
 export interface SemanaFechada { hospital_id: string; epi_year: number; epi_week: number; negativa: boolean; total: number; recibo: string | null; observacoes: string | null; fechada_em: string;
   municipio_em: string | null; municipio_recibo: string | null; estado_em: string | null; estado_recibo: string | null }
-export interface Tarefa { id: string; hospital_id: string; titulo: string; detalhe: string | null; responsavel: string | null; vence: string; repete: "nao" | "semanal" | "mensal"; feita_em: string | null;
+export interface Tarefa { id: string; hospital_id: string; titulo: string; detalhe: string | null; responsavel: string | null; vence: string; repete: "nao" | "diaria" | "semanal" | "mensal" | "trimestral" | "semestral" | "anual"; feita_em: string | null;
   etapa: "a_fazer" | "andamento" | "aguardando" | "feito"; prioridade: "baixa" | "normal" | "alta" | "urgente"; link: string | null }
 export interface BuscaAtiva { id: string; hospital_id: string; data: string; fonte: string; revisados: number | null; achados: number; notificados: number; responsavel: string | null; observacao: string | null }
 export interface Historico { id: number; tabela: string; registro_id: string; acao: string; campos: Record<string, unknown>; justificativa: string | null; user_id: string | null; created_at: string }

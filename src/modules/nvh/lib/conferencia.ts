@@ -79,7 +79,9 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
     if (p && p.prevista < hoje) add("critico", "Antirrábico", r.id, "Dose atrasada", `${nome.get(r.patient_id) ?? ""} · dia ${p.dia} previsto para ${br(p.prevista)}`, "/nvh/antirrabico");
     if (!r.notification_id) add("revisar", "Antirrábico", r.id, "Sem ficha do SINAN vinculada", nome.get(r.patient_id) ?? "", "/nvh/antirrabico");
   }
-  for (const t of d.tarefas) if (!t.feita_em && t.vence < hoje) add("atencao", "Rotina", t.id, "Tarefa atrasada", `${t.titulo} · ${br(t.vence)}`, "/nvh/kanban?prazo=atrasada");
+  const diarias = d.tarefas.filter((t) => t.repete === "diaria" && !t.feita_em && t.vence < hoje);
+  if (diarias.length) add("atencao", "Rotina", "diarias", "Conferências do dia atrasadas", diarias.length === 1 ? diarias[0].titulo : `${diarias.length} conferências diárias por fazer`, "/nvh/rotina");
+  for (const t of d.tarefas) if (t.repete !== "diaria" && !t.feita_em && t.vence < hoje) add("atencao", "Rotina", t.id, "Tarefa atrasada", `${t.titulo} · ${br(t.vence)}`, "/nvh/kanban?prazo=atrasada");
 
   // semanas encerradas nas últimas quatro, só depois que o núcleo começou a usar o módulo
   const datas = [...d.notificacoes.map((n) => n.created_at), ...d.semanas.map((s) => s.fechada_em)].sort();
