@@ -53,6 +53,11 @@ SELECT teste.ok((SELECT etapa = 'andamento' AND feita_em IS NULL FROM public.nvh
 UPDATE public.nvh_tasks SET etapa = 'feito' WHERE id = '70000000-0000-0000-0000-000000000001';
 SELECT teste.ok((SELECT feita_em IS NOT NULL AND feita_por = :t FROM public.nvh_tasks WHERE id = '70000000-0000-0000-0000-000000000001'), 'mover para Feito conclui, com autor');
 SELECT teste.ok((SELECT etapa = 'a_fazer' AND prioridade = 'alta' AND link = '/nvh/gal' AND vence = '2027-01-05' FROM public.nvh_tasks WHERE titulo = 'Cartão semanal' AND feita_em IS NULL), 'a próxima nasce em A fazer');
+INSERT INTO public.nvh_tasks (hospital_id, titulo, vence, repete) VALUES (:h, 'Rep diaria', '2026-01-02', 'diaria'), (:h, 'Rep trimestral', '2026-11-30', 'trimestral'), (:h, 'Rep semestral', '2026-03-10', 'semestral'), (:h, 'Rep anual', '2026-03-10', 'anual');
+UPDATE public.nvh_tasks SET etapa = 'feito' WHERE titulo LIKE 'Rep %' AND feita_em IS NULL;
+SELECT teste.ok((SELECT count(*) = 1 AND min(vence) > (now() AT TIME ZONE 'America/Sao_Paulo')::date AND max(vence) <= (now() AT TIME ZONE 'America/Sao_Paulo')::date + 3 AND bool_and(extract(isodow FROM vence) < 6) FROM public.nvh_tasks WHERE titulo = 'Rep diaria' AND feita_em IS NULL), 'diária atrasada vai para o próximo dia útil, sem fila');
+SELECT teste.igual((SELECT jsonb_object_agg(titulo, vence) FROM public.nvh_tasks WHERE titulo LIKE 'Rep %' AND titulo <> 'Rep diaria' AND feita_em IS NULL), '{"Rep trimestral":"2027-02-28","Rep semestral":"2026-09-10","Rep anual":"2027-03-10"}'::jsonb, 'trimestral, semestral e anual');
+SELECT teste.falha($$INSERT INTO public.nvh_tasks (hospital_id, titulo, vence, repete) VALUES ('10000000-0000-0000-0000-000000000001', 'Repete errado', '2026-01-02', 'sempre')$$, 'repete');
 UPDATE public.nvh_tasks SET feita_em = NULL WHERE id = '70000000-0000-0000-0000-000000000001';
 SELECT teste.igual((SELECT etapa FROM public.nvh_tasks WHERE id = '70000000-0000-0000-0000-000000000001'), 'a_fazer', 'desmarcar na Rotina reabre o cartão');
 UPDATE public.nvh_tasks SET feita_em = now() WHERE id = '70000000-0000-0000-0000-000000000001';

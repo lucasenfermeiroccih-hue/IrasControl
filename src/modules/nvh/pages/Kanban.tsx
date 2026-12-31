@@ -14,6 +14,7 @@ import { useFiltros } from "../components/useFiltros";
 import { DIAS_FEITO, ETAPAS, ordenar, PRIORIDADES, prazoDe, type Etapa } from "../lib/kanban";
 import { br, hoje } from "../lib/semana";
 import { normalizar } from "../lib/sinan";
+import { nomeRepete, OPCOES_REPETE } from "../lib/rotina";
 import type { Tarefa } from "../types";
 
 const PRAZO = [["atrasada", "Atrasadas"], ["hoje", "Vencem hoje"], ["semana", "Próximos 7 dias"]] as const;
@@ -83,7 +84,7 @@ function Cartao({ t, hoje: h, edita, levar, abrir }: { t: Tarefa; hoje: string; 
       <p className="flex flex-wrap items-center gap-1.5 text-xs">
         {t.prioridade !== "normal" && <Selo tom={TOM[t.prioridade]}>{PRIORIDADES.find(([k]) => k === t.prioridade)![1]}</Selo>}
         <Selo tom={feito ? "verde" : t.vence < h ? "vermelho" : t.vence === h ? "ambar" : "cinza"}><CalendarClock className="mr-1 h-3 w-3" />{feito ? `Feito ${br(t.feita_em)}` : t.vence < h ? `Atrasado ${br(t.vence)}` : t.vence === h ? "Hoje" : br(t.vence)}</Selo>
-        {t.repete !== "nao" && <Selo tom="cinza"><Repeat className="mr-1 h-3 w-3" />{t.repete === "semanal" ? "Semanal" : "Mensal"}</Selo>}
+        {t.repete !== "nao" && <Selo tom="cinza"><Repeat className="mr-1 h-3 w-3" />{nomeRepete(t.repete)}</Selo>}
       </p>
       {(t.responsavel || t.link) && <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span className="flex min-w-0 items-center gap-1">{t.responsavel && <><UserRound className="h-3 w-3 shrink-0" /><span className="truncate">{t.responsavel}</span></>}</span>
         {t.link && <Link to={t.link} className="flex shrink-0 items-center gap-0.5 font-medium text-foreground hover:underline">Abrir registro<ArrowUpRight className="h-3 w-3" /></Link>}</p>}
@@ -109,7 +110,7 @@ function CartaoDialog({ t, pessoas, edita, onFechar }: { t: Partial<Tarefa>; pes
           <CampoForm rotulo="Responsável" para="kb-re"><Texto id="kb-re" lista="kb-pessoas" valor={f.responsavel} disabled={!edita} onChange={(x) => m("responsavel", x)} /><datalist id="kb-pessoas">{pessoas.map((p) => <option key={p} value={p} />)}</datalist></CampoForm>
           <CampoForm rotulo="Prazo *" para="kb-ve"><Texto id="kb-ve" tipo="date" valor={f.vence} disabled={!edita} onChange={(x) => m("vence", x)} /></CampoForm>
           <CampoForm rotulo="Prioridade" para="kb-pr"><Lista id="kb-pr" valor={f.prioridade} vazio="Normal" opcoes={PRIORIDADES.filter(([k]) => k !== "normal")} disabled={!edita} onChange={(x) => m("prioridade", (x || "normal") as Tarefa["prioridade"])} /></CampoForm>
-          <CampoForm rotulo="Repete" para="kb-rp" dica="Ao concluir, o próximo cartão nasce sozinho"><Lista id="kb-rp" valor={f.repete === "nao" ? "" : f.repete} vazio="Não" opcoes={[["semanal", "Toda semana"], ["mensal", "Todo mês"]]} disabled={!edita} onChange={(x) => m("repete", (x || "nao") as Tarefa["repete"])} /></CampoForm>
+          <CampoForm rotulo="Repete" para="kb-rp" dica="Ao concluir, o próximo cartão nasce sozinho"><Lista id="kb-rp" valor={f.repete === "nao" ? "" : f.repete} vazio="Não" opcoes={OPCOES_REPETE} disabled={!edita} onChange={(x) => m("repete", (x || "nao") as Tarefa["repete"])} /></CampoForm>
           <DialogFooter className="gap-2 sm:col-span-2">
             {edita && t.id && <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" disabled={ocupado} onClick={() => window.confirm(`Excluir “${t.titulo}”?`) && apagar.mutate(undefined as never, { onSuccess: onFechar })}><Trash2 className="mr-1 h-4 w-4" />Excluir</Button>}
             <Button type="button" variant="outline" onClick={onFechar}>{edita ? "Cancelar" : "Fechar"}</Button>

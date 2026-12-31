@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, Loader2, ShieldAlert } from "lucide-react";
 import { ErroTela } from "@/components/ErroTela";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +12,8 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false, pai
 }) {
   const { hospitalId, acesso, pode } = useNvh();
   const { pathname } = useLocation();
+  const nav = useNavigate();
+  const temAnterior = (window.history.state?.idx ?? 0) > 0; // aberta por link direto, volta para o painel
   const ativar = useAcao(() => rpc("nvh_install", { p_hospital: hospitalId }), "Módulo NVH ativado");
   const soCcih = !pode("view") && pode("ccih");
 
@@ -31,10 +33,13 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false, pai
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 px-3 py-4 sm:px-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-2">
+          {(temAnterior || pathname !== "/nvh") && <Button data-voltar variant="outline" size="icon" className="shrink-0" aria-label="Voltar à página anterior" title="Voltar à página anterior" onClick={() => (temAnterior ? nav(-1) : nav("/nvh"))}><ArrowLeft className="h-4 w-4" /></Button>}
+          <div className="min-w-0">
           <p className="label-mono text-[10px] text-muted-foreground">Núcleo de Vigilância Hospitalar</p>
           <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">{titulo}</h1>
           {descricao && <p className="text-sm text-muted-foreground">{descricao}</p>}
+          </div>
         </div>
         {corpo === children && acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </header>

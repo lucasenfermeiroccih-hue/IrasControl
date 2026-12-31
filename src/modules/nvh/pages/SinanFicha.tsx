@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { baixar } from "@/modules/situational-diagnosis/lib/xlsx";
-import { gravar, rpc, useAcao, useCarimbo, useConfig, useFicha, useNvh, usePacientes } from "../api";
+import { gravar, rpc, useAcao, useCarimbo, useConfig, useFicha, useLista, useNvh, usePacientes } from "../api";
 import { CamposFicha } from "../components/CamposFicha";
 import { CarimboForm } from "../components/CarimboForm";
 import { Carregando, NvhShell } from "../components/NvhShell";
@@ -17,14 +17,15 @@ import { Busca, CampoForm, Falha, Lista, Selo, Texto, Vazio } from "../component
 import { gerarFicha } from "../lib/fichaPdf";
 import { imprimirPronto } from "../lib/imprimir";
 import { DETECCAO, STATUS_ROTULO, STATUS_TOM } from "../lib/listas";
-import { hoje, nomeSemana, semanaDe } from "../lib/semana";
+import { br, hoje, nomeSemana, semanaDe } from "../lib/semana";
 import { carregarDesenho, completar, faltando, fichaPorId, FICHAS, PRAZO_ROTULO, preencherComuns } from "../lib/sinan";
+import { acharAcidente, preencherDoAcidente, resumoAcidente } from "../lib/transitoSinan";
 import type { Notificacao, Respostas } from "../types";
 
 type Form = Pick<Notificacao, "patient_id" | "agravo_id" | "data_notificacao" | "data_sintomas" | "detectado_em" | "detectado_como" | "setor" | "numero_sinan" | "recibo" | "status" | "observacoes" | "cancelada_motivo" | "ccih" | "ccih_nota" | "prazo">;
 const novoForm = (paciente: string | null, agravo: string): Form => ({
   patient_id: paciente, agravo_id: agravo, data_notificacao: hoje(), data_sintomas: null, detectado_em: new Date().toISOString(), detectado_como: null, setor: null,
-  numero_sinan: null, recibo: null, status: "rascunho", observacoes: null, cancelada_motivo: null, ccih: false, ccih_nota: null, prazo: "semanal",
+  numero_sinan: null, recibo: null, status: "rascunho", observacoes: null, cancelada_motivo: null, ccih: false, ccih_nota: null, prazo: fichaPorId(agravo)?.prazo ?? "semanal",
 });
 const doBanco = (n: Notificacao): Form => ({ ...novoForm(n.patient_id, n.agravo_id), ...Object.fromEntries(Object.keys(novoForm(null, "")).map((k) => [k, n[k as keyof Notificacao]])) } as Form);
 const localDe = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
@@ -57,12 +58,27 @@ function Editor({ atual }: { atual?: Notificacao }) {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setSujo(true); setF((a) => ({ ...a, [k]: v })); };
   const mudar = useCallback((k: string, v: string) => { setSujo(true); setR((a) => { const n = { ...a }; if (v) n[k] = v; else delete n[k]; return n; }); }, []);
 
+  const tra = useLista("nvh_traffic");
+  const acidente = useMemo(() => acharAcidente(tra.data ?? [], { paciente: f.patient_id, ficha: atual, link: sp.get("transito"), agravo_id: f.agravo_id, nome: atual?.agravo ?? sp.get("nome"), data: atual?.data_notificacao ?? f.data_notificacao }),
+    [tra.data, f.patient_id, f.agravo_id, f.data_notificacao, atual, sp]);
+  // ficha nova: a data e o relato do acidente entram sozinhos, e saem se o paciente for trocado
+  const autoF = useRef<Pick<Form, "data_sintomas" | "observacoes">>({ data_sintomas: null, observacoes: null });
+  useEffect(() => {
+    if (atual || trava) return;
+    const antes = autoF.current, novo = { data_sintomas: acidente?.ocorrencia ?? null, observacoes: acidente ? resumoAcidente(acidente) : null };
+    autoF.current = novo;
+    if (antes.data_sintomas === novo.data_sintomas && antes.observacoes === novo.observacoes) return;
+    setSujo(true);
+    setF((a) => ({ ...a, data_sintomas: !a.data_sintomas || a.data_sintomas === antes.data_sintomas ? novo.data_sintomas : a.data_sintomas, observacoes: !a.observacoes || a.observacoes === antes.observacoes ? novo.observacoes : a.observacoes }));
+  }, [acidente, atual, trava]);
+
   // valores que vieram do cadastro acompanham o cadastro; o que foi digitado à mão fica
   const auto = useRef<Respostas>({});
-  const comuns = useMemo(() => (d && ficha && config !== undefined && pac.data ? preencherComuns(d, { ficha, paciente, config, data_notificacao: f.data_notificacao, data_sintomas: f.data_sintomas, nomeAgravo: sp.get("nome") }) : null), [d, ficha, paciente, config, pac.data, f.data_notificacao, f.data_sintomas, sp]);
+  const comuns = useMemo(() => (d && ficha && config !== undefined && pac.data && (tra.data || tra.isError) ? { ...preencherComuns(d, { ficha, paciente, config, data_notificacao: f.data_notificacao, data_sintomas: f.data_sintomas, nomeAgravo: sp.get("nome") }), ...(acidente ? preencherDoAcidente(d, acidente, config) : {}) } : null), [d, tra.data, tra.isError, acidente, ficha, paciente, config, pac.data, f.data_notificacao, f.data_sintomas, sp]);
   useEffect(() => {
     if (!comuns || trava) return;
     const antes = auto.current;
+    if (JSON.stringify(antes) === JSON.stringify(comuns)) return; // releitura sem novidade não repõe o que foi apagado
     auto.current = comuns;
     if (atual && !Object.keys(antes).length) return; // ficha guardada abre como foi salva
     setR((a) => {
@@ -77,8 +93,8 @@ function Editor({ atual }: { atual?: Notificacao }) {
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     // trocar de aba no menu também perderia o que foi digitado
     const link = (e: MouseEvent) => {
-      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a || a.target === "_blank" || a.hasAttribute("download") || e.ctrlKey || e.metaKey || e.shiftKey || a.origin !== window.location.origin) return;
+      const a = (e.target as Element | null)?.closest?.("a[href], [data-voltar]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || (a.href && (e.ctrlKey || e.metaKey || e.shiftKey || a.origin !== window.location.origin))) return;
       if (!window.confirm("Esta ficha tem mudanças não salvas. Sair e perder o que foi digitado?")) { e.preventDefault(); e.stopPropagation(); }
     };
     window.addEventListener("beforeunload", h);
@@ -92,7 +108,10 @@ function Editor({ atual }: { atual?: Notificacao }) {
     const campoAgravo = d?.campos.find((c) => c.comum === "agravo" && c.tipo === "texto");
     const nomeDoAgravo = (!ficha.cid && campoAgravo && r[campoAgravo.id]?.trim()) || ficha.nome;
     if (dados.status === "cancelada" && (dados.cancelada_motivo ?? "").trim().length < 5) throw new Error("Escreva o motivo do cancelamento");
-    return gravar("nvh_notifications", hospitalId!, { ...dados, agravo: nomeDoAgravo, cid: ficha.cid, arquivo: ficha.arquivo, respostas: r }, atual?.id);
+    const n = await gravar("nvh_notifications", hospitalId!, { ...dados, agravo: nomeDoAgravo, cid: ficha.cid, arquivo: ficha.arquivo, respostas: r }, atual?.id);
+    // a ficha já está salva: se só o vínculo falhar, avisa e segue
+    if (acidente && acidente.notification_id !== n.id && n.status !== "cancelada") await gravar("nvh_traffic", hospitalId!, { notification_id: n.id }, acidente.id).catch(() => toast.warning("Ficha salva, mas sem vínculo com o acidente. Salve de novo."));
+    return n;
   }, "Ficha salva");
   const gravarFicha = (extra: Partial<Form> = {}, depois?: (n: Notificacao) => void) => salvar.mutate(extra, {
     onSuccess: (n) => {
@@ -147,8 +166,9 @@ function Editor({ atual }: { atual?: Notificacao }) {
         <>
           {falta.length > 0 && <p className="rounded-lg border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-sm">Falta preencher: {falta.map((c) => c.rotulo).join(", ")}.</p>}
           {!trava && comuns && atual && (
-            <Button variant="outline" size="sm" onClick={() => { setSujo(true); setR((a) => completar(a, comuns)); }}><RefreshCw className="mr-1 h-4 w-4" />Completar os vazios com o cadastro</Button>
+            <Button variant="outline" size="sm" onClick={() => { setSujo(true); setR((a) => completar(a, comuns)); if (acidente) setF((a) => ({ ...a, data_sintomas: a.data_sintomas ?? acidente.ocorrencia, observacoes: a.observacoes ?? resumoAcidente(acidente) })); }}><RefreshCw className="mr-1 h-4 w-4" />Completar os vazios com o cadastro{acidente && " e o acidente"}</Button>
           )}
+          {acidente && !atual && <p className="rounded-lg border bg-muted/50 px-3 py-2 text-sm">Preenchida com a ficha de trânsito de {br(acidente.ocorrencia)}. O que o SINAN não tem quadro para receber está nas observações. Confira antes de salvar.</p>}
           <CamposFicha desenho={d} valores={r} mudar={mudar} trava={trava} />
           <section className="rounded-xl border bg-card p-4">
             <CampoForm rotulo="Informações complementares e observações" para="n-obs" dica="Se não couber no quadro da ficha, sai em folha anexa"><Textarea id="n-obs" rows={4} disabled={trava} value={f.observacoes ?? ""} onChange={(e) => set("observacoes", e.target.value || null)} /></CampoForm>
