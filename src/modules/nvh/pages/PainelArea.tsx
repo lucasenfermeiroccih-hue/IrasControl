@@ -2,17 +2,17 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { FileSpreadsheet, List, Printer, Sigma, X } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { KpiCard3D } from "@/components/KpiCard3D";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { baixar, criarXlsx } from "@/modules/situational-diagnosis/lib/xlsx";
-import { useAcao, useLista, useNvh, usePacientes, usePainelLivro } from "../api";
+import { useAcao, useNvh, usePainelDados, usePainelLivro } from "../api";
 import { Filtros } from "../components/filtros";
+import { GraficoTempo } from "../components/GraficoTempo";
 import { useFiltros } from "../components/useFiltros";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { CampoForm, Falha, Lista, Texto, Vazio } from "../components/ui";
-import { AREAS, linhasGal, linhasRaiva, linhasSemanas, linhasSinan, linhasTransito, type Area, type Quadro } from "../lib/areas";
+import { AREAS, linhasDe, type Area, type Quadro } from "../lib/areas";
 import { imprimirPronto } from "../lib/imprimir";
 import { contar, passoDe, periodo, PERIODOS, quantos, serie, umAnoAntes, type Contas, type Filtros as F, type Passo } from "../lib/painel";
 import { resumoPdf } from "../lib/resumoPdf";
@@ -23,31 +23,24 @@ const pct = (n: number, t: number) => (t ? `${((n / t) * 100).toLocaleString("pt
 const maiuscula = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default function PainelArea() {
+  const { pode } = useNvh();
   const { area: id } = useParams(), area = AREAS.find((a) => a.id === id);
   if (!area) return <NvhShell titulo="Painel não encontrado"><Vazio titulo="Este painel não existe" texto="Escolha um painel em Dashboards, no menu ao lado." /></NvhShell>;
-  return <NvhShell titulo={`Painel: ${area.titulo}`} descricao={area.descricao} acoes={<Button asChild variant="outline"><Link to={area.lista}><List className="mr-1 h-4 w-4" />Abrir a lista</Link></Button>}><Corpo key={area.id} area={area} /></NvhShell>;
+  return <NvhShell painel titulo={`Painel: ${area.titulo}`} descricao={area.descricao} acoes={pode("view") && <Button asChild variant="outline"><Link to={area.lista}><List className="mr-1 h-4 w-4" />Abrir a lista</Link></Button>}><Corpo key={area.id} area={area} /></NvhShell>;
 }
 
 /** Junta a área à sua fonte: o livro é contado no servidor, o resto na tela. */
 function useContas(area: Area, de: string, ate: string, f: F) {
-  const h = hoje(), livro = area.id === "livro" || area.id === "trauma", a1 = umAnoAntes(de), b1 = umAnoAntes(ate);
-  const agora = usePainelLivro(area.id === "trauma" ? "trauma" : "agravos", de, ate, f, livro), antes = usePainelLivro(area.id === "trauma" ? "trauma" : "agravos", a1, b1, f, livro);
-  const pac = usePacientes(), nots = useLista("nvh_notifications", area.id === "sinan"), ams = useLista("nvh_samples", area.id === "gal"), tra = useLista("nvh_traffic", area.id === "transito"),
-    rai = useLista("nvh_rabies", area.id === "antirrabico"), sem = useLista("nvh_weeks", area.id === "semanas");
-  const fonte = { livro: agora, trauma: agora, sinan: nots, gal: ams, transito: tra, antirrabico: rai, semanas: sem }[area.id];
-  const local = useMemo<[Contas, Contas] | null>(() => {
-    if (livro || !pac.data) return null;
-    const m = new Map(pac.data.map((p) => [p.id, p]));
-    const linhas = area.id === "sinan" ? nots.data && linhasSinan(nots.data, m) : area.id === "gal" ? ams.data && linhasGal(ams.data, m, h) : area.id === "transito" ? tra.data && linhasTransito(tra.data, m)
-      : area.id === "antirrabico" ? rai.data && linhasRaiva(rai.data, m, h) : sem.data && linhasSemanas(sem.data, a1, ate, h);
-    return linhas ? [contar(linhas, de, ate, f), contar(linhas, a1, b1, f)] : null;
-  }, [livro, area.id, pac.data, nots.data, ams.data, tra.data, rai.data, sem.data, de, ate, a1, b1, f, h]);
-  const falha = [fonte, ...(livro ? [antes] : [pac])].find((q) => q.isError);
-  return { contas: livro ? agora.data : local?.[0], antes: livro ? antes.data : local?.[1], atualizando: livro && (agora.isPlaceholderData || antes.isPlaceholderData), erro: falha?.error as Error | undefined, tentar: () => { void fonte.refetch(); if (livro) void antes.refetch(); else void pac.refetch(); } };
+  const livro = area.id === "livro" || area.id === "trauma", nome = area.id === "trauma" ? "trauma" : "agravos", a1 = umAnoAntes(de), b1 = umAnoAntes(ate);
+  const agora = usePainelLivro(nome, de, ate, f, livro), antes = usePainelLivro(nome, a1, b1, f, livro), dados = usePainelDados(!livro);
+  const linhas = useMemo(() => (dados.data ? linhasDe(dados.data, dados.dataUpdatedAt, hoje()) : null), [dados.data, dados.dataUpdatedAt]);
+  const local = useMemo<[Contas, Contas] | null>(() => { const l = linhas && area.id !== "livro" && area.id !== "trauma" ? linhas[area.id] : null; return l ? [contar(l, de, ate, f), contar(l, a1, b1, f)] : null; }, [linhas, area.id, de, ate, a1, b1, f]);
+  const fontes = livro ? [agora, antes] : [dados];
+  return { contas: livro ? agora.data : local?.[0], antes: livro ? antes.data : local?.[1], atualizando: livro && (agora.isPlaceholderData || antes.isPlaceholderData), erro: fontes.find((q) => q.isError)?.error as Error | undefined, tentar: () => fontes.forEach((q) => void q.refetch()) };
 }
 
 function Corpo({ area }: { area: Area }) {
-  const { hospitalId, hospitalName } = useNvh();
+  const { hospitalId, hospitalName, pode } = useNvh();
   const { v, set, um } = useFiltros();
   const p = v("p") || "12m", [de, ate] = periodo(p, hoje(), v("de"), v("ate"));
   const chave = area.quadros.map(([k]) => v(`f_${k}`)).join("\u0000");
@@ -57,16 +50,18 @@ function Corpo({ area }: { area: Area }) {
   const limpar = () => set(Object.fromEntries(area.quadros.map(([k]) => [`f_${k}`, ""])));
   const { contas: c, antes, atualizando, erro, tentar } = useContas(area, de, ate, f);
   const dias = diasEntre(de, ate) + 1, [passo, setPasso] = useState<Passo | null>(null), usa = passo ?? (area.id === "semanas" ? "mes" : passoDe(dias));
-  const dados = useMemo(() => (c ? serie(c.dias, de, ate, usa) : []), [c, de, ate, usa]);
+  const dados = useMemo(() => (c ? serie(c.dias, de, ate, usa, antes?.total ? antes.dias : undefined) : []), [c, antes, de, ate, usa]);
+  // sem a permissão do núcleo, o servidor não manda o bairro
+  const quadros = area.quadros.filter(([k]) => k !== "bairro" || pode("view"));
   const recorte = [`${br(de)} a ${br(ate)}`, ...area.quadros.filter(([k]) => f[k]).map(([k, t]) => `${t}: ${f[k]}`)].join(" · ");
   const opcoes = ([k, , ordem]: Quadro) => { const g = c?.grupos[k] ?? []; return ordem ? [...g].sort((a, b) => ordem.indexOf(a[0]) - ordem.indexOf(b[0])) : g; };
   const nome = `painel-${area.id}-${de}-a-${ate}`;
   const imprimir = useAcao(async () => imprimirPronto({ nome: `${nome}.pdf`, titulo: area.titulo, bytes: await resumoPdf({ hospitalId: hospitalId!, hospitalName, titulo: `Painel: ${area.titulo}`, aviso: `${recorte} · só contagens, sem dados pessoais`,
     blocos: [{ titulo: "Resumo", pares: [[maiuscula(area.unidade), nBr(c!.total)], ["Mesmo período do ano anterior", antes ? nBr(antes.total) : ""], ...area.kpis.map((x): [string, string] => [x.rotulo, nBr(quantos(c!, f, x.k, x.v))])] },
-      { titulo: "No tempo", colunas: [["Período", 60], ["Total", 40]], linhas: dados.filter((x) => x.total).map((x) => [x.nome, nBr(x.total)]) },
-      ...area.quadros.map((q) => ({ titulo: q[1], colunas: [["Opção", 60], ["Total", 20], ["Parte", 20]] as [string, number][], linhas: opcoes(q).filter(([x]) => !f[q[0]] || f[q[0]] === x).slice(0, 15).map(([x, n]) => [x, nBr(n), pct(n, c!.total)]) }))] }) }));
-  const planilha = () => baixar(criarXlsx([{ nome: "Painel", linhas: [[area.titulo], [recorte], [], ["Total", c!.total], ["Mesmo período do ano anterior", antes?.total ?? null], ...area.kpis.map((x) => [x.rotulo, quantos(c!, f, x.k, x.v)]), [], ["Período", "Total"], ...dados.map((x) => [x.nome, x.total]),
-    ...area.quadros.flatMap((q) => [[], [q[1], "Total"], ...opcoes(q).filter(([x]) => !f[q[0]] || f[q[0]] === x)])] }]), `${nome}.xlsx`);
+      { titulo: "No tempo", colunas: [["Período", 50], ["Total", 25], ["Ano anterior", 25]], linhas: dados.filter((x) => x.total || x.antes).map((x) => [x.nome, nBr(x.total), x.antes == null ? "" : nBr(x.antes)]) },
+      ...quadros.map((q) => ({ titulo: q[1], colunas: [["Opção", 60], ["Total", 20], ["Parte", 20]] as [string, number][], linhas: opcoes(q).filter(([x]) => !f[q[0]] || f[q[0]] === x).slice(0, 15).map(([x, n]) => [x, nBr(n), pct(n, c!.total)]) }))] }) }));
+  const planilha = () => baixar(criarXlsx([{ nome: "Painel", linhas: [[area.titulo], [recorte], [], ["Total", c!.total], ["Mesmo período do ano anterior", antes?.total ?? null], ...area.kpis.map((x) => [x.rotulo, quantos(c!, f, x.k, x.v)]), [], ["Período", "Total", "Ano anterior"], ...dados.map((x) => [x.nome, x.total, x.antes ?? null]),
+    ...quadros.flatMap((q) => [[], [q[1], "Total"], ...opcoes(q).filter(([x]) => !f[q[0]] || f[q[0]] === x)])] }]), `${nome}.xlsx`);
 
   const dif = c && antes?.total ? ((c.total - antes.total) / antes.total) * 100 : null;
   return (
@@ -74,7 +69,7 @@ function Corpo({ area }: { area: Area }) {
       <div className="space-y-2 rounded-xl border bg-card p-3">
         <Filtros algum={Object.keys(f).length > 0} limpar={limpar}>
           <Lista valor={p} vazio="Período" opcoes={PERIODOS} onChange={(x) => set({ p: x === "12m" ? "" : x, de: x === "livre" ? de : "", ate: x === "livre" ? ate : "" })} />
-          {area.quadros.map((q) => <Lista key={q[0]} valor={f[q[0]]} vazio={q[1]} opcoes={[...(f[q[0]] && !opcoes(q).some(([x]) => x === f[q[0]]) ? [[f[q[0]], `${f[q[0]]} (0)`] as [string, string]] : []), ...opcoes(q).map(([x, n]) => [x, `${x} (${nBr(n)})`] as [string, string])]} onChange={um(`f_${q[0]}`)} />)}
+          {quadros.map((q) => <Lista key={q[0]} valor={f[q[0]]} vazio={q[1]} opcoes={[...(f[q[0]] && !opcoes(q).some(([x]) => x === f[q[0]]) ? [[f[q[0]], `${f[q[0]]} (0)`] as [string, string]] : []), ...opcoes(q).map(([x, n]) => [x, `${x} (${nBr(n)})`] as [string, string])]} onChange={um(`f_${q[0]}`)} />)}
         </Filtros>
         {p === "livre" && <div className="grid max-w-md grid-cols-2 gap-2"><CampoForm rotulo="De" para="pa-de"><Texto id="pa-de" tipo="date" valor={v("de")} onChange={um("de")} /></CampoForm><CampoForm rotulo="Até" para="pa-ate"><Texto id="pa-ate" tipo="date" valor={v("ate")} onChange={um("ate")} /></CampoForm></div>}
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -89,17 +84,15 @@ function Corpo({ area }: { area: Area }) {
             <KpiCard3D icon={Sigma} matiz={158} rotulo={maiuscula(area.unidade)} valor={nBr(c.total)} extra={dif == null ? "Sem dados do ano anterior" : `${dif > 0 ? "+" : ""}${dif.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% sobre ${nBr(antes!.total)} no ano anterior`} />
             {area.kpis.map((x) => { const n = quantos(c, f, x.k, x.v); return <KpiCard3D key={x.rotulo} icon={x.icon} matiz={x.matiz} rotulo={x.rotulo} valor={nBr(n)} extra={`${pct(n, c.total)} do total`} ativo={f[x.k] === x.v} alerta={!!x.alerta && n > 0} onClick={() => alternar(x.k, x.v)} />; })}
           </div>
-          {!!c.sem_data && <p className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2 text-sm">{nBr(c.sem_data)} {c.sem_data === 1 ? "linha está sem data e ficou" : "linhas estão sem data e ficaram"} de fora. <Link className="font-medium underline" to={`${area.lista}?ver=semdata`}>Corrigir no livro</Link></p>}
+          {!!c.sem_data && <p className="rounded-lg border border-amber-600/40 bg-amber-500/10 p-2 text-sm">{nBr(c.sem_data)} {c.sem_data === 1 ? "linha está sem data e ficou" : "linhas estão sem data e ficaram"} de fora.{pode("view") && <> <Link className="font-medium underline" to={`${area.lista}?ver=semdata`}>Corrigir no livro</Link></>}</p>}
           {!c.total ? <Vazio titulo="Nada neste recorte" texto="Mude o período ou limpe os filtros."><Button variant="outline" onClick={() => set({ p: "", de: "", ate: "", ...Object.fromEntries(area.quadros.map(([k]) => [`f_${k}`, ""])) })}>Voltar ao início</Button></Vazio> : <>
             <section className="rounded-xl border bg-card p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{maiuscula(area.unidade)} no tempo</h2>
                 <div className="flex gap-1" role="group" aria-label="Agrupar por">{([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]] as const).filter(([x]) => (x !== "dia" || dias <= 92) && (area.id !== "semanas" || x === "mes")).map(([x, r]) => <Button key={x} size="sm" variant={usa === x ? "secondary" : "ghost"} aria-pressed={usa === x} onClick={() => setPasso(x)}>{r}</Button>)}</div></div>
-              <div className="h-60"><ResponsiveContainer><BarChart data={dados} margin={{ left: -16, right: 4, top: 8 }} barCategoryGap={2}><CartesianGrid vertical={false} stroke="hsl(var(--border))" /><XAxis dataKey="chave" tickFormatter={(x) => dados.find((y) => y.chave === x)?.rotulo ?? ""} tickLine={false} axisLine={false} fontSize={11} minTickGap={12} stroke="hsl(var(--muted-foreground))" /><YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} stroke="hsl(var(--muted-foreground))" tickFormatter={nBr} />
-                <Tooltip cursor={{ fill: "hsl(var(--muted))" }} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--popover-foreground))" }} itemStyle={{ color: "hsl(var(--popover-foreground))" }} labelFormatter={(_, x) => x?.[0]?.payload?.nome ?? ""} formatter={(x) => [nBr(Number(x)), maiuscula(area.unidade)]} />
-                <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} /></BarChart></ResponsiveContainer></div>
+              <GraficoTempo dados={dados} unidade={maiuscula(area.unidade)} />
             </section>
             <p className="text-sm text-muted-foreground">Clique em uma linha dos quadros para filtrar o painel inteiro por ela.</p>
-            <div className="gap-4 md:columns-2 xl:columns-3">{area.quadros.map((q) => <QuadroBarras key={q[0]} titulo={q[1]} linhas={opcoes(q)} escolhida={f[q[0]]} onEscolher={(x) => alternar(q[0], x)} />)}</div>
+            <div className="gap-4 md:columns-2 xl:columns-3">{quadros.map((q) => <QuadroBarras key={q[0]} titulo={q[1]} linhas={opcoes(q)} escolhida={f[q[0]]} onEscolher={(x) => alternar(q[0], x)} />)}</div>
           </>}
         </div>)}
     </div>

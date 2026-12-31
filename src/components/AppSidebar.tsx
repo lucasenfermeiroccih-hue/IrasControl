@@ -5,6 +5,7 @@ import {
   ClipboardList, Puzzle, ExternalLink, ShieldCheck, ShieldAlert, HardHat, History, Baby, BookOpen,
   ChevronDown, Trophy, AlertTriangle, LineChart, ListChecks, Settings2, Smartphone, SearchCheck,
 } from "lucide-react";
+import { useNvh } from "@/modules/nvh/api";
 import { NVH_MENU, NVH_PAINEIS } from "@/modules/nvh/navigation";
 import { NavLink } from "@/components/NavLink";
 import { Icone3D } from "@/components/Icone3D";
@@ -244,6 +245,9 @@ export function AppSidebar() {
 
   // NVH instalado também ganha seção própria
   const nvhInstalado = installedTools.some((t) => t.tool_id === "nvh");
+  const { acesso: nvhAcesso, pode: podeNvh } = useNvh(nvhInstalado);
+  // a direção tem só os painéis: o menu de trabalho do núcleo não aparece
+  const soPaineis = !!nvhAcesso.data && podeNvh("painel") && !podeNvh("view");
   const nvhSection = { label: "Vigilância (NVH)", items: NVH_MENU };
 
   const toolsSection = {
@@ -393,7 +397,7 @@ export function AppSidebar() {
         {diagnosticoInstalado && renderSection(diagnosticoSection)}
 
         {/* NVH (quando instalado) */}
-        {nvhInstalado && renderSection(nvhSection)}
+        {nvhInstalado && !soPaineis && renderSection(nvhSection)}
 
         {/* Ferramentas instaladas */}
         {toolsSection.items.length > 0 && renderSection(toolsSection)}

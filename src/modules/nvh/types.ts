@@ -62,3 +62,14 @@ export interface SemanaFechada { hospital_id: string; epi_year: number; epi_week
   municipio_em: string | null; municipio_recibo: string | null; estado_em: string | null; estado_recibo: string | null }
 export interface Tarefa { id: string; hospital_id: string; titulo: string; detalhe: string | null; responsavel: string | null; vence: string; repete: "nao" | "semanal" | "mensal"; feita_em: string | null }
 export interface Historico { id: number; tabela: string; registro_id: string; acao: string; campos: Record<string, unknown>; justificativa: string | null; user_id: string | null; created_at: string }
+
+// ---- o que o servidor manda para os painéis: nada que identifique a pessoa ----
+interface Anonimo { data: string; sexo: string | null; municipio: string | null; idade: number | null }
+export interface PainelDados {
+  inicio_uso: string | null;
+  sinan: (Anonimo & Pick<Notificacao, "agravo" | "status" | "prazo" | "setor" | "detectado_como" | "detectado_em" | "enviada_em" | "ccih"> & { carimbada: boolean })[];
+  gal: (Anonimo & Pick<Amostra, "exame" | "internacao" | "desfecho" | "coleta" | "envio" | "liberacao" | "resultado" | "rejeitada_motivo"> & { local: string | null })[];
+  transito: (Anonimo & { enviado: boolean; dados: Record<string, string> })[];
+  antirrabico: (Anonimo & Pick<Antirrabico, "especie" | "tipo_exposicao" | "gravidade" | "animal_condicao" | "conduta" | "status" | "doses"> & { soro: boolean })[];
+  semanas: { ano: number; semana: number; negativa: boolean; fechada: string; municipio: string | null; estado: string | null }[];
+}

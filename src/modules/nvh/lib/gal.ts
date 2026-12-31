@@ -9,8 +9,9 @@ export const DIAS_SEM_RESULTADO = 15;
 
 export type Situacao = "cancelada" | "rejeitada" | "resultado" | "enviada" | "coletada" | "registrada";
 export const SITUACAO: Record<Situacao, string> = { cancelada: "Cancelada", rejeitada: "Rejeitada", resultado: "Com resultado", enviada: "Aguardando resultado", coletada: "Aguardando envio", registrada: "Aguardando coleta" };
-export const situacao = (a: Amostra): Situacao => a.cancelada ? "cancelada" : a.resultado ? "resultado" : a.rejeitada_motivo ? "rejeitada" : a.envio ? "enviada" : a.coleta ? "coletada" : "registrada";
-export const atrasada = (a: Amostra, hoje: string) => situacao(a) === "enviada" && !!a.envio && diasEntre(a.envio, hoje) > DIAS_SEM_RESULTADO;
+type Andamento = Pick<Amostra, "resultado" | "rejeitada_motivo" | "envio" | "coleta"> & { cancelada?: boolean };
+export const situacao = (a: Andamento): Situacao => a.cancelada ? "cancelada" : a.resultado ? "resultado" : a.rejeitada_motivo ? "rejeitada" : a.envio ? "enviada" : a.coleta ? "coletada" : "registrada";
+export const atrasada = (a: Andamento, hoje: string) => situacao(a) === "enviada" && !!a.envio && diasEntre(a.envio, hoje) > DIAS_SEM_RESULTADO;
 
 const INTERNACAO = { internado: "Internado", ambulatorio: "Ambulatório", nao: "Não" } as const;
 const DESFECHO = { alta: "Alta", obito: "Óbito", transferencia: "Transferência" } as const;

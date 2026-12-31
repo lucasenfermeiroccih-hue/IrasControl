@@ -6,7 +6,7 @@ import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { juntar, mesmaPessoa, type Leitura, type LinhaLivro, type Livro } from "./lib/livro";
 import type { Contas, Filtros } from "./lib/painel";
-import type { Amostra, Antirrabico, Carimbo, Config, FichaResumo, Historico, Notificacao, Paciente, SemanaFechada, Tarefa, Transito } from "./types";
+import type { Amostra, Antirrabico, Carimbo, Config, FichaResumo, Historico, Notificacao, Paciente, PainelDados, SemanaFechada, Tarefa, Transito } from "./types";
 
 interface Resultado { data: unknown; error: { message: string; code?: string } | null }
 // As tabelas novas ainda não estão nos tipos gerados: um único ponto de conversão.
@@ -41,10 +41,10 @@ const ORDEM: Record<keyof Tabelas, [string, boolean]> = {
 
 type Linha<K extends keyof Tabelas> = K extends "nvh_notifications" ? FichaResumo : Tabelas[K];
 export interface Acesso { admin: boolean; installed: boolean; permissions: string[] }
-export function useNvh() {
+export function useNvh(ativo = true) {
   const { hospitalId, hospitalName } = useHospitalContext();
-  const acesso = useQuery({ queryKey: ["nvh", hospitalId, "acesso"], enabled: !!hospitalId, queryFn: () => rpc<Acesso>("nvh_my_access", { p_hospital: hospitalId }) });
-  const pode = (p: "view" | "edit" | "ccih" | "admin") => !!acesso.data?.permissions.includes(`nvh.${p}`);
+  const acesso = useQuery({ queryKey: ["nvh", hospitalId, "acesso"], enabled: ativo && !!hospitalId, queryFn: () => rpc<Acesso>("nvh_my_access", { p_hospital: hospitalId }) });
+  const pode = (p: "view" | "edit" | "ccih" | "admin" | "painel") => !!acesso.data?.permissions.includes(`nvh.${p}`);
   return { hospitalId, hospitalName, acesso, pode };
 }
 
@@ -147,6 +147,11 @@ export function useResumoLivro(livro: Livro, ano: number) {
 export function usePainelLivro(livro: Livro, de: string, ate: string, filtros: Filtros, ativo: boolean) {
   const { hospitalId } = useHospitalContext();
   return useQuery({ queryKey: ["nvh", hospitalId, "painel", livro, de, ate, filtros], enabled: ativo && !!hospitalId, staleTime: 30_000, placeholderData: (a) => a, queryFn: () => rpc<Contas>("nvh_book_dash", { p_hospital: hospitalId, p_livro: livro, p_de: de, p_ate: ate, p_filtros: filtros }) });
+}
+/** O que os painéis contam das outras áreas: o servidor já manda sem nada que identifique a pessoa. */
+export function usePainelDados(ativo = true) {
+  const { hospitalId } = useHospitalContext();
+  return useQuery({ queryKey: ["nvh", hospitalId, "painel-dados"], enabled: ativo && !!hospitalId, staleTime: 30_000, queryFn: () => rpc<PainelDados>("nvh_painel_dados", { p_hospital: hospitalId }) });
 }
 /** Linhas do livro e do trauma com o mesmo nome (sem ligar para acento) ou o mesmo prontuário. */
 export function useLivroDoPaciente(p?: Paciente) {

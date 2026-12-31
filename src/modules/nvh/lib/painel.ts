@@ -2,7 +2,8 @@
 import { idadeEm, nomeSemana, semanaDe, somaDias } from "./semana";
 import type { Paciente } from "../types";
 
-export interface LinhaPainel { data: string; d: Record<string, string> }
+/** `valor` é um número à parte do registro (no GAL, os dias até o resultado). */
+export interface LinhaPainel { data: string; d: Record<string, string>; valor?: number }
 export interface Contas { total: number; dias: [string, number][]; grupos: Record<string, [string, number][]>; sem_data?: number }
 export type Filtros = Record<string, string>;
 
@@ -29,16 +30,21 @@ export type Passo = "dia" | "semana" | "mes";
 export const passoDe = (dias: number): Passo => (dias <= 31 ? "dia" : dias <= 190 ? "semana" : "mes");
 const MES = "jan fev mar abr mai jun jul ago set out nov dez".split(" ");
 export const nomeMes = (ym: string) => `${MES[Number(ym.slice(5, 7)) - 1]}/${ym.slice(0, 4)}`;
-/** Série sem buracos: dia, semana ou mês sem caso aparece com zero. */
-export function serie(dias: [string, number][], de: string, ate: string, passo: Passo): { chave: string; rotulo: string; nome: string; total: number }[] {
-  const out = new Map<string, { chave: string; rotulo: string; nome: string; total: number }>();
+export interface PontoSerie { chave: string; rotulo: string; nome: string; total: number; antes?: number }
+/** Série sem buracos: dia, semana ou mês sem caso aparece com zero. `antes` são os dias do ano anterior, casados com o mesmo dia, mês ou número da semana. */
+export function serie(dias: [string, number][], de: string, ate: string, passo: Passo, antes?: [string, number][]): PontoSerie[] {
+  const out = new Map<string, PontoSerie>();
   const caixa = (d: string) => {
     if (passo === "mes") return { chave: d.slice(0, 7), rotulo: nomeMes(d).replace(/\/20/, "/"), nome: nomeMes(d) };
     if (passo === "dia") return { chave: d, rotulo: `${d.slice(8)}/${d.slice(5, 7)}`, nome: d.split("-").reverse().join("/") };
-    const s = semanaDe(d); return { chave: s.inicio, rotulo: `SE ${String(s.semana).padStart(2, "0")}`, nome: nomeSemana(s) };
+    const s = semanaDe(d); return { chave: `${s.ano}-${String(s.semana).padStart(2, "0")}`, rotulo: `SE ${String(s.semana).padStart(2, "0")}`, nome: nomeSemana(s) };
   };
-  for (let d = de; d <= ate; d = somaDias(d, 1)) { const c = caixa(d); if (!out.has(c.chave)) out.set(c.chave, { ...c, total: 0 }); }
+  for (let d = de; d <= ate; d = somaDias(d, 1)) { const c = caixa(d); if (!out.has(c.chave)) out.set(c.chave, { ...c, total: 0, ...(antes && { antes: 0 }) }); }
   for (const [d, n] of dias) { const c = out.get(caixa(d).chave); if (c) c.total += n; }
+  for (const [d, n] of antes ?? []) {
+    const k = passo === "dia" ? umAnoAntes(d, 1) : caixa(d).chave, c = out.get(passo === "dia" ? k : `${Number(k.slice(0, 4)) + 1}${k.slice(4)}`);
+    if (c) c.antes! += n;
+  }
   return [...out.values()];
 }
 
@@ -58,7 +64,7 @@ export function periodo(p: string, hoje: string, de?: string | null, ate?: strin
   return [somaDias(umAnoAntes(hoje), 1), hoje];
 }
 /** Mesma data no ano anterior (29/02 vira 28/02). */
-export const umAnoAntes = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4) === "-02-29" ? "-02-28" : d.slice(4)}`;
+export const umAnoAntes = (d: string, passo: 1 | -1 = -1) => `${Number(d.slice(0, 4)) + passo}${d.slice(4) === "-02-29" ? "-02-28" : d.slice(4)}`;
 
 export const FAIXAS = ["Menor de 1 ano", "1 a 9 anos", "10 a 19 anos", "20 a 39 anos", "40 a 59 anos", "60 anos ou mais", "Não informada"];
 export function faixa(p: Pick<Paciente, "nascimento" | "idade" | "idade_unidade"> | undefined, ref: string): string {
