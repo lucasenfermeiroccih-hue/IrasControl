@@ -24,6 +24,8 @@ const ROLE_LABELS: Record<string, string> = {
   doctor: "Médico(a)",
   doctor_scih: "Médico(a) SCIH",
   nurse_tech_scih: "Téc. Enfermagem SCIH",
+  nurse_tech_nvh: "Téc. Enfermagem NVH",
+  coordinator_nvh: "Coordenação do NVH",
   lab_tech: "Técnico Lab.",
   biologist: "Biólogo(a)",
   administrative: "Administrativo",

@@ -1,5 +1,6 @@
 /** Livro de agravos e de trauma: as mesmas colunas das planilhas do núcleo. */
 import opcoes from "../data/sivs-opcoes.json";
+import type { Aba, Celula } from "@/modules/situational-diagnosis/lib/xlsx";
 import { br, deBr } from "./semana";
 import { dataSerie, horaSerie, type AbaLida, type Valor } from "./planilha";
 import { normalizar } from "./sinan";
@@ -89,7 +90,8 @@ export function cidadePadrao(s: string): string {
 }
 const setorPadrao = (s: string) => { const n = normalizar(s); return /^psic/.test(n) ? "Psicologia" : SETORES.find((x) => normalizar(x) === n) ?? s; };
 const evolucaoPadrao = (s: string) => { const n = normalizar(s); return EVOLUCOES.find((x) => normalizar(x) === n) ?? s; };
-const SEM = /^(s\/?|sem) ?(info|notif|inform)|^nao( tem)?$|^n info$|^-+$|^vazio$|^assintomatic|^acompanhante$/;
+/** Só o que quer dizer "não sei". "Não", "Assintomático" e "Acompanhante" informam algo e ficam guardados. */
+const SEM = /^(s\/?|sem) ?(info|notif|inform)|^n info$|^-+$|^vazio$/;
 
 export interface LinhaImportar {
   n: number; semana: number; data: string | null; paciente: string; agravo: string; dados: Record<string, string>; [k: string]: unknown;
@@ -204,12 +206,34 @@ export function juntar(leituras: Leitura[]): LinhaImportar[] {
 }
 export const lerAbas = (abas: AbaLida[], ano: number, semana: (iso: string) => { ano: number; semana: number }) => abas.map((a) => lerAba(a.nome, a.ler(), ano, semana)).filter((x): x is Leitura => !!x && x.linhas.length > 0);
 
-/** De volta à planilha, com os mesmos títulos e na mesma ordem. */
-export function paraPlanilha(livro: Livro, linhas: LinhaLivro[]): (string | number | null)[][] {
-  const cols = COLUNAS_LIVRO[livro];
-  const v = (l: LinhaLivro, c: Coluna) => { const t = c.dado ? l.dados[c.k] : (l[c.k as Fixo] as string | null); return c.tipo === "data" ? br(t) || l.dados[`${c.k}_texto`] || "" : c.k === "municipio" ? (t ?? "").toLocaleUpperCase("pt-BR") : t ?? ""; };
-  const comSemana = <T,>(a: T[], s: T) => (livro === "agravos" ? [...a.slice(0, 2), s, ...a.slice(2)] : a);
-  return [comSemana(cols.map((c) => c.titulo), "Semana"), ...linhas.map((l) => comSemana<string | number>(cols.map((c) => v(l, c)), l.epi_week))];
+/** De volta à planilha, com os mesmos títulos e na mesma ordem; data, hora e número saem como o Excel os entende. */
+export function paraPlanilha(livro: Livro, linhas: LinhaLivro[], cols = COLUNAS_LIVRO[livro]): Celula[][] {
+  const v = (l: LinhaLivro, c: Coluna): Celula => {
+    const t = c.dado ? l.dados[c.k] : (l[c.k as Fixo] as string | null);
+    if (c.tipo === "data") return t ? { dia: t.slice(0, 10) } : l.dados[`${c.k}_texto`] ?? "";
+    if (c.tipo === "hora" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t ?? "")) return { hora: t! };
+    if ((c.tipo === "num" || c.k === "idade") && /^\d{1,6}([.,]\d+)?$/.test(t ?? "")) return Number(t!.replace(",", "."));
+    return c.k === "municipio" ? (t ?? "").toLocaleUpperCase("pt-BR") : t ?? "";
+  };
+  const comSemana = (a: Celula[], s: Celula) => (livro === "agravos" ? [...a.slice(0, 2), s, ...a.slice(2)] : a);
+  return [comSemana(cols.map((c) => c.titulo), "Semana"), ...linhas.map((l) => comSemana(cols.map((c) => v(l, c)), l.epi_week))];
+}
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** Uma aba por mês, na ordem; o que não tem data vai para a última. */
+export function porMes<T>(itens: T[], data: (x: T) => string | null | undefined): [string, T[]][] {
+  const m = new Map<string, T[]>();
+  for (const x of itens) { const k = data(x)?.slice(0, 7) ?? "~"; m.set(k, [...(m.get(k) ?? []), x]); }
+  const anos = new Set([...m.keys()].filter((k) => k !== "~").map((k) => k.slice(0, 4)));
+  return [...m].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, l]) => [k === "~" ? "sem data" : `${MESES[Number(k.slice(5)) - 1]}${anos.size > 1 ? ` ${k.slice(0, 4)}` : ""}`, l]);
+}
+/** O arquivo como o núcleo o usa: agravos com as abas "Anual" e "Anti rabico"; trauma com uma aba por mês. */
+export function abasDoLivro(livro: Livro, linhas: LinhaLivro[], nome = "Anual"): Aba[] {
+  if (livro === "trauma") {
+    const cols = COLUNAS_LIVRO.trauma.filter((c) => c.k !== "observacao" || linhas.some((l) => l.observacao));
+    return porMes(linhas, (l) => l.data).map(([mes, l]) => ({ nome: mes, linhas: paraPlanilha(livro, l, cols) }));
+  }
+  const raiva = linhas.filter((l) => l.agravo === AGRAVO_RAIVA || SO_RAIVA.some((k) => l.dados[k]));
+  return [{ nome, linhas: paraPlanilha(livro, linhas, COLUNAS_LIVRO.agravos.filter((c) => !SO_RAIVA.includes(c.k))) }, ...(raiva.length ? [{ nome: "Anti rabico", linhas: paraPlanilha(livro, raiva) }] : [])];
 }
 
 /** A linha da planilha é deste paciente? Mesmo nome, ou mesmo prontuário com o mesmo primeiro nome; nascimento diferente descarta. */

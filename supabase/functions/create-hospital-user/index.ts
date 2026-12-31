@@ -12,6 +12,8 @@ const ALLOWED_ROLES = [
   "doctor",
   "doctor_scih",
   "nurse_tech_scih",
+  "nurse_tech_nvh",
+  "coordinator_nvh",
   "lab_tech",
   "biologist",
   "administrative",

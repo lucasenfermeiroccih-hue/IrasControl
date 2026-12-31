@@ -40,6 +40,9 @@ const NvhAntirrabicoPage = lazyPage(() => import("./modules/nvh/pages/Antirrabic
 const NvhSemanas = lazyPage(() => import("./modules/nvh/pages/Semanas.tsx"));
 const NvhCasosCcih = lazyPage(() => import("./modules/nvh/pages/CasosCcih.tsx"));
 const NvhRotina = lazyPage(() => import("./modules/nvh/pages/Rotina.tsx"));
+const NvhKanban = lazyPage(() => import("./modules/nvh/pages/Kanban.tsx"));
+const NvhBuscaAtiva = lazyPage(() => import("./modules/nvh/pages/BuscaAtiva.tsx"));
+const NvhRelatorio = lazyPage(() => import("./modules/nvh/pages/Relatorio.tsx"));
 const NvhConferencia = lazyPage(() => import("./modules/nvh/pages/Conferencia.tsx"));
 const NvhHistorico = lazyPage(() => import("./modules/nvh/pages/Historico.tsx"));
 const NvhConfiguracoes = lazyPage(() => import("./modules/nvh/pages/Configuracoes.tsx"));
@@ -238,6 +241,9 @@ const App = () => (
               <Route path="/nvh/semanas" element={<NvhSemanas />} />
               <Route path="/nvh/ccih" element={<NvhCasosCcih />} />
               <Route path="/nvh/rotina" element={<NvhRotina />} />
+              <Route path="/nvh/kanban" element={<NvhKanban />} />
+              <Route path="/nvh/busca" element={<NvhBuscaAtiva />} />
+              <Route path="/nvh/relatorio" element={<NvhRelatorio />} />
               <Route path="/nvh/conferencia" element={<NvhConferencia />} />
               <Route path="/nvh/historico" element={<NvhHistorico />} />
               <Route path="/nvh/configuracoes" element={<NvhConfiguracoes />} />

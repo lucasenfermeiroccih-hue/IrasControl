@@ -32,7 +32,7 @@ export default function Transito() {
   const { transito: pdf, vendo, setVendo } = usePdfs();
   const [excluir, setExcluir] = useState<T | null>(null);
   const apagar = useAcao((motivo: string) => gravar("nvh_traffic", hospitalId!, { excluido: true, excluido_motivo: motivo }, excluir!.id), "Ficha excluída");
-  const [aba, setAba] = useState<"todas" | "falta" | "enviadas" | "excluidas">("todas");
+  const aba = (["falta", "enviadas", "excluidas"] as const).find((x) => x === v("ver")) ?? "todas", setAba = (x: string) => set({ ver: x === "todas" ? "" : x });
   const daAba = (t: T, a: typeof aba) => (a === "excluidas" ? !!t.excluido : !t.excluido && (a === "todas" || (a === "enviadas") === !!t.enviado_em));
   const de = (t: T) => `acidente de ${mapa.get(t.patient_id)?.nome ?? "paciente"}`;
   const todas = useMemo(() => { const t = normalizar(q); return (lista.data ?? []).filter((x) => (!mes || x.ocorrencia.startsWith(mes)) && (!mun || mapa.get(x.patient_id)?.municipio === mun) && (!t || normalizar([mapa.get(x.patient_id)?.nome, mapa.get(x.patient_id)?.prontuario, x.numero_estado].join(" ")).includes(t))); },

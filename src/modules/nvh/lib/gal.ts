@@ -1,5 +1,7 @@
 import type { Amostra, Paciente } from "../types";
 import { br, deBr, diasEntre, hoje, idadeEm } from "./semana";
+import type { Aba, Celula } from "@/modules/situational-diagnosis/lib/xlsx";
+import { porMes } from "./livro";
 import { dataSerie, type AbaLida } from "./planilha";
 import { normalizar } from "./sinan";
 
@@ -9,8 +11,9 @@ export const DIAS_SEM_RESULTADO = 15;
 
 export type Situacao = "cancelada" | "rejeitada" | "resultado" | "enviada" | "coletada" | "registrada";
 export const SITUACAO: Record<Situacao, string> = { cancelada: "Cancelada", rejeitada: "Rejeitada", resultado: "Com resultado", enviada: "Aguardando resultado", coletada: "Aguardando envio", registrada: "Aguardando coleta" };
-export const situacao = (a: Amostra): Situacao => a.cancelada ? "cancelada" : a.resultado ? "resultado" : a.rejeitada_motivo ? "rejeitada" : a.envio ? "enviada" : a.coleta ? "coletada" : "registrada";
-export const atrasada = (a: Amostra, hoje: string) => situacao(a) === "enviada" && !!a.envio && diasEntre(a.envio, hoje) > DIAS_SEM_RESULTADO;
+type Andamento = Pick<Amostra, "resultado" | "rejeitada_motivo" | "envio" | "coleta"> & { cancelada?: boolean };
+export const situacao = (a: Andamento): Situacao => a.cancelada ? "cancelada" : a.resultado ? "resultado" : a.rejeitada_motivo ? "rejeitada" : a.envio ? "enviada" : a.coleta ? "coletada" : "registrada";
+export const atrasada = (a: Andamento, hoje: string) => situacao(a) === "enviada" && !!a.envio && diasEntre(a.envio, hoje) > DIAS_SEM_RESULTADO;
 
 const INTERNACAO = { internado: "Internado", ambulatorio: "Ambulatório", nao: "Não" } as const;
 const DESFECHO = { alta: "Alta", obito: "Óbito", transferencia: "Transferência" } as const;
@@ -30,6 +33,19 @@ export const linhaPlanilha = (a: Amostra, p: Paciente | undefined, idade: string
   a.internacao_data ? br(a.internacao_data) : a.internacao ? INTERNACAO[a.internacao] : "", a.resultado ?? "", br(a.alta),
   [a.desfecho ? DESFECHO[a.desfecho] : "", a.observacoes ?? ""].filter(Boolean).join(" · "), br(a.coleta), br(a.envio), br(a.liberacao), SITUACAO[situacao(a)]];
 
+const TITULOS_LACEN = ["DATA DA NOTIFICAÇÃO", "N° DO GAL", "NOME DO PACIENTE", "IDADE", "MUNICÍPIO", "ENDEMIAS", "INTERNAÇÃO", "RESULTADO", "ALTA", "OBS"];
+/** "1 Mês", "28 dias" ou só o número em anos, como na planilha do LACEN. */
+const idadeLacen = (s: string): Celula => { const m = /^(\d+)(?: ([HDM]))?$/.exec(s); return !m ? s : !m[2] ? Number(m[1]) : `${m[1]} ${{ H: "horas", D: m[1] === "1" ? "dia" : "dias", M: m[1] === "1" ? "Mês" : "Meses" }[m[2] as "H"]}`; };
+/** A planilha do LACEN como o núcleo a usa: as mesmas dez colunas, uma aba por mês. */
+export function abasLacen(lista: { a: Amostra; p?: Paciente; idade: string }[]): Aba[] {
+  const dia = (d: string | null): Celula => (d ? { dia: d.slice(0, 10) } : "");
+  return porMes(lista, ({ a }) => a.data_notificacao).map(([nome, l]) => ({ nome, linhas: [TITULOS_LACEN, ...l.map(({ a, p, idade }): Celula[] => {
+    const t = linhaPlanilha(a, p, idade), obs = a.observacoes ?? "", fim = a.desfecho ? DESFECHO[a.desfecho] : "";
+    return [dia(a.data_notificacao), t[1], t[2], idadeLacen(idade), t[4].toLocaleUpperCase("pt-BR"), t[5], a.internacao_data ? dia(a.internacao_data) : t[6], t[7], dia(a.alta),
+      fim && !normalizar(obs).includes(normalizar(fim).slice(0, 6)) ? t[9] : obs];
+  })] }));
+}
+
 /** CSV para Excel em português; neutraliza célula que começaria como fórmula. */
 export function criarCsv(linhas: string[][]): string {
   const cel = (s: string) => { const t = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
@@ -46,13 +62,14 @@ export function lerColado(texto: string): LinhaColada[] {
   texto.split(/\r?\n/).forEach((bruta, i) => {
     const c = bruta.split("\t").map((s) => s.trim());
     if (!c.some(Boolean) || normalizar(c[2] ?? "").startsWith("nome")) return;
-    const avisos: string[] = [];
-    const data = (s: string | undefined, rot: string) => { if (!s) return null; const d = deBr(s); if (!d) avisos.push(`${rot} não entendida: "${s}"`); return d; };
+    const avisos: string[] = [], soltos: string[] = []; // o que não coube no campo vai para a observação, para não se perder
+    const data = (s: string | undefined, rot: string) => { if (!s) return null; const d = deBr(s); if (!d) { avisos.push(`${rot} não entendida: "${s}"`); soltos.push(`${rot}: ${s}`); } return d; };
     const mi = /^(\d{1,3})\s*([a-zA-Z]*)/.exec(c[3] ?? "");
     const un = (mi?.[2] ?? "").toUpperCase();
     const inter = normalizar(c[6] ?? "");
     const interData = inter && !/^(amb|nao|sim|ist|n$)/.test(inter) ? data(c[6], "Internação") : null;
-    const obs = c[9] ?? "", no = normalizar(obs);
+    const saida = normalizar(c[8] ?? ""), fimNaAlta = /obito|transf/.test(saida);
+    const obs = [c[9], fimNaAlta && !/^(obito|transferencia)$/.test(saida) && c[8]].filter(Boolean).join(" · "), no = normalizar(`${obs} ${fimNaAlta ? saida : ""}`);
     const desfecho = /obito/.test(no) ? "obito" : /transf/.test(no) ? "transferencia" : /alta/.test(no) ? "alta" : null;
     const l: LinhaColada = {
       linha: i + 1, avisos, nome: (c[2] ?? "").replace(/\s+/g, " "), idade: mi ? Number(mi[1]) : null,
@@ -60,9 +77,10 @@ export function lerColado(texto: string): LinhaColada[] {
       amostra: {
         data_notificacao: data(c[0], "Data"), gal: c[1] || null, exame: (c[5] ?? "").toUpperCase(), municipio: c[4] || null,
         internacao: /^(amb|ist)/.test(inter) ? "ambulatorio" : inter.startsWith("nao") ? "nao" : interData || inter === "sim" ? "internado" : null, internacao_data: interData,
-        resultado: c[7] || null, alta: data(c[8], "Alta"), desfecho, observacoes: obs && normalizar(obs) !== desfecho ? obs : null,
+        resultado: c[7] || null, alta: fimNaAlta ? null : data(c[8], "Alta"), desfecho, observacoes: null,
       },
     };
+    l.amostra.observacoes = [obs && normalizar(obs) !== desfecho ? obs : "", ...soltos].filter(Boolean).join(" · ") || null;
     if (l.nome.length < 3) l.erro = "Sem nome do paciente"; else if (!l.amostra.exame) l.erro = "Sem o exame (coluna Endemias)";
     out.push(l);
   });
@@ -80,7 +98,9 @@ export function colarDoXlsx(abas: AbaLida[]): string {
     const h = l[i].map((x) => normalizar(String(x ?? "")));
     const cols = TITULOS.map((t) => h.findIndex((x) => t.test(x)));
     for (const r of l.slice(i + 1)) {
-      const c = cols.map((k, j) => { const v = k < 0 ? null : r[k] ?? null; return typeof v === "number" && [0, 6, 8].includes(j) ? br(dataSerie(v)) : String(v ?? "").replace(/\s+/g, " ").trim(); });
+      const c = cols.map((k, j) => { const v = k < 0 ? null : r[k] ?? null; return typeof v === "number" && ([0, 6, 8].includes(j) || (j === 9 && v > 40000 && v < 60000)) ? br(dataSerie(v)) : String(v ?? "").replace(/\s+/g, " ").trim(); });
+      // linha sem data: a aba diz o mês, e isso não pode se perder
+      if (!c[0] && c[2] && a.nome !== "sem data") c[9] = [c[9], `Sem data (aba ${a.nome.trim()})`].filter(Boolean).join(" · ");
       if (c[2] || c[1]) out.push(c.join("\t"));
     }
   }

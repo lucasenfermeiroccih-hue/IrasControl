@@ -7,8 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { rpc, useAcao, useNvh } from "../api";
 
 /** Moldura das telas do NVH: título, ativação e permissão. */
-export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
-  titulo: string; descricao?: string; acoes?: ReactNode; children: ReactNode; /** tela que a CCIH também abre */ ccih?: boolean;
+export function NvhShell({ titulo, descricao, acoes, children, ccih = false, painel = false }: {
+  titulo: string; descricao?: string; acoes?: ReactNode; children: ReactNode; /** tela que a CCIH também abre */ ccih?: boolean; /** tela só de números, que a direção também abre */ painel?: boolean;
 }) {
   const { hospitalId, acesso, pode } = useNvh();
   const { pathname } = useLocation();
@@ -25,7 +25,8 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
       {acesso.data.admin && <Button disabled={ativar.isPending} onClick={() => ativar.mutate(undefined as never)}>Ativar o módulo</Button>}
     </Aviso>
   );
-  else if (!pode("view") && !(ccih && pode("ccih"))) corpo = <Aviso titulo="Sem acesso ao NVH" texto="Peça ao administrador a permissão “Ver o NVH” em Permissões.">{soCcih && <Button asChild variant="outline"><Link to="/nvh/ccih">Abrir os casos para a CCIH</Link></Button>}</Aviso>;
+  else if (!pode("view") && !(ccih && pode("ccih")) && !(painel && pode("painel"))) corpo = <Aviso titulo={pode("painel") ? "Esta tela é do núcleo" : "Sem acesso ao NVH"} texto={pode("painel") ? "Seu acesso é aos painéis, só com números." : `Peça ao administrador a permissão “${painel ? "Ver os painéis do NVH" : "Ver o NVH"}” em Permissões.`}>
+    {pode("painel") && <Button asChild><Link to="/nvh">Abrir os painéis</Link></Button>}{soCcih && <Button asChild variant="outline"><Link to="/nvh/ccih">Abrir os casos para a CCIH</Link></Button>}</Aviso>;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 px-3 py-4 sm:px-6">

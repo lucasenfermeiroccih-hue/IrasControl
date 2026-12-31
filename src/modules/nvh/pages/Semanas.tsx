@@ -8,7 +8,7 @@ import { baixar, criarXlsx } from "@/modules/situational-diagnosis/lib/xlsx";
 import { gravar, lerLivro, reabrirSemana, registrarEnvioSemana, useAcao, useLista, useNvh, useResumoLivro } from "../api";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { CampoForm, Falha, Selo, Texto, Vazio } from "../components/ui";
-import { paraPlanilha } from "../lib/livro";
+import { abasDoLivro } from "../lib/livro";
 import { exportarPdf } from "../lib/pdf";
 import { br, hoje, nomeSemana, semanaDe, semanasDoAno, type Semana } from "../lib/semana";
 
@@ -32,7 +32,7 @@ export default function Semanas() {
   const remessa = useAcao(async (s: Semana) => exportarPdf({ hospitalId: hospitalId!, hospitalName, titulo: `Relação de remessa ${nomeSemana(s)} (${br(s.inicio)} a ${br(s.fim)})`, arquivo: `remessa-se${s.semana}-${s.ano}.pdf`, recibo: true,
     colunas: [["Data", 8], ["Agravo", 26], ["Paciente", 26], ["BAM/Pront.", 10], ["Idade", 6], ["Sexo", 5], ["Município", 14], ["Evolução", 10]].map(([title, weight]) => ({ title: title as string, weight: weight as number })),
     linhas: await linhasDa(s).then((l) => (l.length ? l.map((x) => [br(x.data), x.agravo, x.paciente, x.prontuario ?? "", x.idade ?? "", x.sexo ?? "", x.municipio ?? "", x.evolucao ?? ""]) : [["", "NOTIFICAÇÃO NEGATIVA: sem casos na semana", "", "", "", "", "", ""]])) }));
-  const planilha = useAcao(async (s: Semana) => baixar(criarXlsx([{ nome: nomeSemana(s).replace("/", "-"), linhas: paraPlanilha("agravos", await linhasDa(s)) }]), `agravos-se${String(s.semana).padStart(2, "0")}-${s.ano}.xlsx`));
+  const planilha = useAcao(async (s: Semana) => baixar(criarXlsx(abasDoLivro("agravos", await linhasDa(s), nomeSemana(s).replace("/", "-"))), `agravos-se${String(s.semana).padStart(2, "0")}-${s.ano}.xlsx`));
   const [prot, setProt] = useState({ municipio: "", estado: "" });
   const enviar = useAcao(({ s, d }: { s: Semana; d: "municipio" | "estado" }) => registrarEnvioSemana(hospitalId!, s.ano, s.semana, d, prot[d]), "Envio registrado");
   const casos = sel ? porSemana.get(sel.semana) ?? [] : [], fichas = sel ? (nots.data ?? []).filter((n) => n.epi_year === sel.ano && n.epi_week === sel.semana) : [], f = sel ? fech(sel) : undefined, futura = !!sel && sel.inicio > hoje();

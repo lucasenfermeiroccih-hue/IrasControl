@@ -17,7 +17,7 @@ import { br, hoje, nomeSemana } from "../lib/semana";
 import { normalizar, PRAZO_ROTULO } from "../lib/sinan";
 import type { FichaResumo } from "../types";
 
-const ABAS = [["", "Todas"], ["pronta", "Prontas"], ["rascunho", "Rascunhos"], ["enviada", "Enviadas"], ["encerrada", "Encerradas"], ["cancelada", "Excluídas"]] as const;
+const ABAS = [["", "Todas"], ["falta", "Por enviar"], ["pronta", "Prontas"], ["rascunho", "Rascunhos"], ["enviada", "Enviadas"], ["encerrada", "Encerradas"], ["cancelada", "Excluídas"]] as const;
 
 export default function FichasSalvas() {
   const { hospitalId, pode } = useNvh();
@@ -36,7 +36,7 @@ export default function FichasSalvas() {
       && (!t || normalizar([mapa.get(n.patient_id ?? "")?.nome, n.agravo, n.numero_sinan, n.cid].join(" ")).includes(t)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nots.data, q, se, ag, pr, ca, mapa.size]);
-  const daAba = (n: FichaResumo, s: string) => (s ? n.status === s : n.status !== "cancelada");
+  const daAba = (n: FichaResumo, s: string) => (s === "falta" ? n.status === "rascunho" || n.status === "pronta" : s ? n.status === s : n.status !== "cancelada");
   const lista = useMemo(() => base.filter((n) => daAba(n, st)), [base, st]);
   const { visiveis, mais } = useParcial(lista);
   const nomeDe = (n: FichaResumo) => mapa.get(n.patient_id ?? "")?.nome ?? "Sem paciente";

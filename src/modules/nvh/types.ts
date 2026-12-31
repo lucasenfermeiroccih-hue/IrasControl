@@ -60,5 +60,19 @@ export interface Antirrabico {
 }
 export interface SemanaFechada { hospital_id: string; epi_year: number; epi_week: number; negativa: boolean; total: number; recibo: string | null; observacoes: string | null; fechada_em: string;
   municipio_em: string | null; municipio_recibo: string | null; estado_em: string | null; estado_recibo: string | null }
-export interface Tarefa { id: string; hospital_id: string; titulo: string; detalhe: string | null; responsavel: string | null; vence: string; repete: "nao" | "semanal" | "mensal"; feita_em: string | null }
+export interface Tarefa { id: string; hospital_id: string; titulo: string; detalhe: string | null; responsavel: string | null; vence: string; repete: "nao" | "semanal" | "mensal"; feita_em: string | null;
+  etapa: "a_fazer" | "andamento" | "aguardando" | "feito"; prioridade: "baixa" | "normal" | "alta" | "urgente"; link: string | null }
+export interface BuscaAtiva { id: string; hospital_id: string; data: string; fonte: string; revisados: number | null; achados: number; notificados: number; responsavel: string | null; observacao: string | null }
 export interface Historico { id: number; tabela: string; registro_id: string; acao: string; campos: Record<string, unknown>; justificativa: string | null; user_id: string | null; created_at: string }
+
+// ---- o que o servidor manda para os painéis: nada que identifique a pessoa ----
+interface Anonimo { data: string; sexo: string | null; municipio: string | null; idade: number | null }
+export interface PainelDados {
+  inicio_uso: string | null;
+  sinan: (Anonimo & Pick<Notificacao, "agravo" | "status" | "prazo" | "setor" | "detectado_como" | "detectado_em" | "enviada_em" | "ccih" | "agravo_id" | "encerrada_em"> & { carimbada: boolean })[];
+  gal: (Anonimo & Pick<Amostra, "exame" | "internacao" | "desfecho" | "coleta" | "envio" | "liberacao" | "resultado" | "rejeitada_motivo"> & { local: string | null })[];
+  transito: (Anonimo & { enviado: boolean; dados: Record<string, string> })[];
+  antirrabico: (Anonimo & Pick<Antirrabico, "especie" | "tipo_exposicao" | "gravidade" | "animal_condicao" | "conduta" | "status" | "doses"> & { soro: boolean })[];
+  semanas: { ano: number; semana: number; negativa: boolean; fechada: string; municipio: string | null; estado: string | null }[];
+  busca: Pick<BuscaAtiva, "data" | "fonte" | "revisados" | "achados" | "notificados">[];
+}
