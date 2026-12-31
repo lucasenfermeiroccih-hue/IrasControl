@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { baixar, criarXlsx } from "@/modules/situational-diagnosis/lib/xlsx";
 import { gravar, gravarVarios, useAcao, useConfig, useLista, useNvh, usePacientes } from "../api";
+import { Filtros } from "../components/filtros";
+import { mesesDe, opcoesDe } from "../lib/painel";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
 import { CampoForm, EscolherXlsx, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
@@ -32,23 +34,26 @@ export default function Gal() {
   const { mapa } = usePacientes();
   const { data: config } = useConfig();
   const [sp, setSp] = useSearchParams();
-  const q = sp.get("q") ?? "", st = sp.get("situacao") ?? "", ex = sp.get("exame") ?? "", idUrl = sp.get("id");
+  const q = sp.get("q") ?? "", st = sp.get("situacao") ?? "", ex = sp.get("exame") ?? "", idUrl = sp.get("id"), pacUrl = sp.get("paciente") ?? "", mes = sp.get("mes") ?? "", mun = sp.get("municipio") ?? "";
   const [ed, setEd] = useState<Amostra | null | undefined>();
   const [colar, setColar] = useState(false);
   const filtro = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
   useEffect(() => { const a = idUrl && ams.data?.find((x) => x.id === idUrl); if (a) setEd(a); }, [idUrl, ams.data]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (pacUrl && pode("edit")) setEd(null); }, [pacUrl]);
+  const munDe = (a: Amostra) => a.municipio ?? mapa.get(a.patient_id)?.municipio;
   const lista = useMemo(() => {
     const t = normalizar(q);
-    return (ams.data ?? []).filter((a) => (!st ? !a.cancelada : st === "atrasada" ? atrasada(a, hoje()) : situacao(a) === st) && (!ex || a.exame === ex)
+    return (ams.data ?? []).filter((a) => (!st ? !a.cancelada : st === "atrasada" ? atrasada(a, hoje()) : situacao(a) === st) && (!ex || a.exame === ex) && (!mes || !!a.data_notificacao?.startsWith(mes)) && (!mun || munDe(a) === mun)
       && (!t || normalizar([mapa.get(a.patient_id)?.nome, a.gal, a.exame, a.resultado].join(" ")).includes(t)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ams.data, q, st, ex, mapa.size]);
+  }, [ams.data, q, st, ex, mes, mun, mapa.size]);
   const { visiveis, mais } = useParcial(lista);
   const linhas = () => lista.map((a) => linhaPlanilha(a, mapa.get(a.patient_id), idadeDe(mapa.get(a.patient_id), a.data_notificacao)));
   const expPdf = useAcao(() => exportarPdf({ hospitalId: hospitalId!, hospitalName, titulo: "Controle de amostras: GAL / LACEN", arquivo: `gal-${hoje()}.pdf`, linhas: linhas(),
     colunas: COLUNAS.map((title, i) => ({ title, weight: [9, 12, 18, 5, 10, 12, 9, 12, 8, 12, 8, 8, 8, 10][i] })) }));
   const copiar = (gal: string) => navigator.clipboard.writeText(gal).then(() => toast.success(`Número ${gal} copiado`), () => toast.error("O navegador não deixou copiar"));
-  const fechar = () => { setEd(undefined); if (idUrl) filtro("id", ""); };
+  const fechar = () => { setEd(undefined); if (idUrl) filtro("id", ""); if (pacUrl) filtro("paciente", ""); };
 
   return (
     <NvhShell titulo="GAL / LACEN" descricao="Uma linha por exame. A mesma requisição pode ter vários exames, e o mesmo paciente várias requisições"
@@ -64,11 +69,13 @@ export default function Gal() {
         </DropdownMenu>
         {pode("edit") && <><Button variant="outline" onClick={() => setColar(true)}><ClipboardPaste className="mr-1 h-4 w-4" />Importar planilha</Button><Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Nova amostra</Button></>}
       </>}>
-      <div className="grid gap-2 sm:grid-cols-[1fr_14rem_14rem]">
-        <Input aria-label="Buscar amostra" placeholder="Buscar por paciente, nº do GAL, exame ou resultado" value={q} onChange={(e) => filtro("q", e.target.value)} />
+      <Input aria-label="Buscar amostra" placeholder="Buscar por paciente, nº do GAL, exame ou resultado" value={q} onChange={(e) => filtro("q", e.target.value)} />
+      <Filtros algum={!!(q || st || ex || mes || mun)} limpar={() => setSp({}, { replace: true })}>
         <Lista valor={st} vazio="Todas (menos canceladas)" opcoes={[...Object.entries(SITUACAO), ["atrasada", "Sem resultado há mais de 15 dias"]] as [string, string][]} onChange={(v) => filtro("situacao", v)} />
         <Lista valor={ex} vazio="Todos os exames" opcoes={[...new Set((ams.data ?? []).map((a) => a.exame))].sort().map((e) => [e, e] as [string, string])} onChange={(v) => filtro("exame", v)} />
-      </div>
+        <Lista valor={mes} vazio="Todos os meses" opcoes={mesesDe((ams.data ?? []).map((a) => a.data_notificacao))} onChange={(v) => filtro("mes", v)} />
+        <Lista valor={mun} vazio="Todos os municípios" opcoes={opcoesDe((ams.data ?? []).map(munDe))} onChange={(v) => filtro("municipio", v)} />
+      </Filtros>
       {ams.isError ? <Falha erro={ams.error as Error} tentar={() => ams.refetch()} /> : ams.isLoading ? <Carregando /> : lista.length === 0 ? <Vazio titulo="Nenhuma amostra" texto="Registre uma amostra ou importe a planilha que o núcleo já usa." /> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-[56rem] text-sm">
@@ -93,17 +100,17 @@ export default function Gal() {
         </div>
       )}
       {mais}
-      {ed !== undefined && <AmostraDialog key={ed?.id ?? "nova"} amostra={ed} onFechar={fechar} />}
+      {ed !== undefined && <AmostraDialog key={ed?.id ?? "nova"} amostra={ed} paciente={pacUrl} onFechar={fechar} />}
       {colar && <ColarDialog onFechar={() => setColar(false)} />}
     </NvhShell>
   );
 }
 
-function AmostraDialog({ amostra, onFechar }: { amostra: Amostra | null; onFechar: () => void }) {
+function AmostraDialog({ amostra, paciente, onFechar }: { amostra: Amostra | null; paciente?: string; onFechar: () => void }) {
   const { hospitalId, pode } = useNvh();
   const { mapa } = usePacientes();
   const nots = useLista("nvh_notifications");
-  const [f, setF] = useState<Partial<Amostra>>(amostra ?? { data_notificacao: hoje(), exame: "", cancelada: false });
+  const [f, setF] = useState<Partial<Amostra>>(amostra ?? { patient_id: paciente || undefined, data_notificacao: hoje(), exame: "", cancelada: false });
   const [outros, setOutros] = useState<string[]>([]);
   const [just, setJust] = useState("");
   const trava = !pode("edit") || !!amostra?.cancelada;
@@ -170,7 +177,7 @@ function ColarDialog({ onFechar }: { onFechar: () => void }) {
   const ams = useLista("nvh_samples");
   const [texto, setTexto] = useState("");
   const linhas = useMemo(() => lerColado(texto), [texto]);
-  const porNome = useMemo(() => { const m = new Map<string, Paciente[]>(); for (const p of pac.data ?? []) m.set(normalizar(p.nome), [...(m.get(normalizar(p.nome)) ?? []), p]); return m; }, [pac.data]);
+  const porNome = useMemo(() => { const m = new Map<string, Paciente[]>(); for (const p of pac.data ?? []) if (!p.excluido) m.set(normalizar(p.nome), [...(m.get(normalizar(p.nome)) ?? []), p]); return m; }, [pac.data]);
   const chaves = (nome: string, a: { gal: string | null; exame: string; data_notificacao: string | null }) => [
     ...(a.gal ? [`${a.gal}|${normalizar(a.exame)}`] : []), `${normalizar(nome)}|${a.data_notificacao}|${normalizar(a.exame)}|${a.gal ?? ""}`];
   const estado = useMemo((): { l: LinhaColada; entra: boolean; nota: string }[] => {

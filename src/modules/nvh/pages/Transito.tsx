@@ -1,16 +1,20 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { baixar } from "@/modules/situational-diagnosis/lib/xlsx";
-import { ExternalLink, FileDown, Plus } from "lucide-react";
+import { ExternalLink, Eye, FileText, Pencil, Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { gravar, useAcao, useCarimbo, useConfig, useLista, useNvh, usePacientes } from "../api";
+import { ExcluirFicha, Icone, VerPdf } from "../components/FichaAcoes";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
+import { Filtros } from "../components/filtros";
+import { useFiltros } from "../components/useFiltros";
+import { mesesDe, opcoesDe } from "../lib/painel";
+import { usePdfs } from "../components/usePdfs";
+import { Input } from "@/components/ui/input";
 import { CampoForm, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
 import { br, hoje } from "../lib/semana";
 import { linkSivs, PERGUNTAS } from "../lib/sivs";
-import { baixarFichaTransito, preencherTransito } from "../lib/transitoPdf";
 import { normalizar } from "../lib/sinan";
 import type { Transito as T } from "../types";
 
@@ -21,42 +25,66 @@ export default function Transito() {
   const { data: config } = useConfig();
   const { data: carimbo } = useCarimbo();
   const loc = useLocation();
-  const [vindo, setVindo] = useState(loc.state as Vindo | null); // acidente aberto a partir do livro
+  const { v, set, um } = useFiltros();
+  const q = v("q"), mes = v("mes"), mun = v("municipio"), idUrl = v("id"), pacUrl = v("paciente");
+  const [vindo, setVindo] = useState<Vindo | null>((loc.state as Vindo | null) ?? (pacUrl ? { paciente: pacUrl, data: hoje(), atendimento: hoje(), dados: {} } : null)); // aberto a partir do livro ou do paciente
   const [ed, setEd] = useState<T | null | undefined>(vindo ? null : undefined);
-  const pdf = useAcao(async (t: T) => {
-    const p = mapa.get(t.patient_id);
-    if (!p) throw new Error("O paciente deste acidente não foi encontrado.");
-    baixar(await preencherTransito({ pdf: await baixarFichaTransito(), acidente: t, paciente: p, config: config ?? null, carimbo, hoje: hoje() }), `transito-${normalizar(p.nome).replace(/[^a-z0-9]+/g, "-")}-${t.ocorrencia}.pdf`, "application/pdf");
-  });
+  const { transito: pdf, vendo, setVendo } = usePdfs();
+  const [excluir, setExcluir] = useState<T | null>(null);
+  const apagar = useAcao((motivo: string) => gravar("nvh_traffic", hospitalId!, { excluido: true, excluido_motivo: motivo }, excluir!.id), "Ficha excluída");
+  const [aba, setAba] = useState<"todas" | "falta" | "enviadas" | "excluidas">("todas");
+  const daAba = (t: T, a: typeof aba) => (a === "excluidas" ? !!t.excluido : !t.excluido && (a === "todas" || (a === "enviadas") === !!t.enviado_em));
+  const de = (t: T) => `acidente de ${mapa.get(t.patient_id)?.nome ?? "paciente"}`;
+  const todas = useMemo(() => { const t = normalizar(q); return (lista.data ?? []).filter((x) => (!mes || x.ocorrencia.startsWith(mes)) && (!mun || mapa.get(x.patient_id)?.municipio === mun) && (!t || normalizar([mapa.get(x.patient_id)?.nome, mapa.get(x.patient_id)?.prontuario, x.numero_estado].join(" ")).includes(t))); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lista.data, q, mes, mun, mapa.size]);
+  useEffect(() => { const t = idUrl && lista.data?.find((x) => x.id === idUrl && !x.excluido); if (t && pode("edit")) setEd(t); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [idUrl, lista.data]);
   const [abrir, setAbrir] = useState<T | null>(null);
   const [numero, setNumero] = useState("");
   const enviado = useAcao((t: T) => gravar("nvh_traffic", hospitalId!, { enviado_em: new Date().toISOString(), numero_estado: numero.trim() || null }, t.id), "Envio ao estado registrado");
-  const { visiveis, mais } = useParcial(lista.data ?? []);
+  const { visiveis, mais } = useParcial(todas.filter((t) => daAba(t, aba)));
   const pa = abrir ? mapa.get(abrir.patient_id) : undefined;
   return (
-    <NvhShell titulo="Ficha de trânsito" descricao="Digite uma vez: saem o formulário estadual preenchido, a ficha em PDF e o SINAN" acoes={pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo acidente</Button>}>
-      {lista.isError ? <Falha erro={lista.error as Error} tentar={() => lista.refetch()} /> : lista.isLoading ? <Carregando /> : !visiveis.length ? <Vazio titulo="Nenhum acidente registrado" /> : (
+    <NvhShell titulo="Ficha de trânsito" descricao="Cada acidente salvo já tem a ficha de acidente de transporte preenchida, pronta para imprimir" acoes={pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo acidente</Button>}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Situação">
+        {([["todas", "Todas"], ["falta", "Falta enviar"], ["enviadas", "Enviadas"], ["excluidas", "Excluídas"]] as const).map(([v, r]) => <Button key={v} size="sm" variant={aba === v ? "default" : "outline"} aria-pressed={aba === v} onClick={() => setAba(v)}>{r} ({todas.filter((t) => daAba(t, v)).length})</Button>)}
+      </div>
+      <Input aria-label="Buscar acidente" placeholder="Buscar por paciente, prontuário ou nº do estado" value={q} onChange={(e) => set({ q: e.target.value })} />
+      <Filtros algum={!!(q || mes || mun)} limpar={() => set({ q: "", mes: "", municipio: "" })}>
+        <Lista valor={mes} vazio="Todos os meses" opcoes={mesesDe((lista.data ?? []).map((t) => t.ocorrencia))} onChange={um("mes")} />
+        <Lista valor={mun} vazio="Todos os municípios" opcoes={opcoesDe((lista.data ?? []).map((t) => mapa.get(t.patient_id)?.municipio))} onChange={um("municipio")} />
+      </Filtros>
+      {lista.isError ? <Falha erro={lista.error as Error} tentar={() => lista.refetch()} /> : lista.isLoading ? <Carregando /> : !visiveis.length ? <Vazio titulo={lista.data?.length ? "Nenhuma ficha aqui" : "Nenhum acidente registrado"} texto={lista.data?.length ? "Mude a situação ou os filtros acima." : "Clique em Novo acidente. Ao salvar, a ficha aparece aqui."} /> : (
         <ul className="divide-y rounded-xl border bg-card">
           {visiveis.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-              <div className="min-w-0"><p className="truncate font-medium">{mapa.get(t.patient_id)?.nome}</p><p className="text-xs text-muted-foreground">Ocorrência {br(t.ocorrencia)} · atendimento {br(t.atendimento)}{t.numero_estado ? ` · nº ${t.numero_estado}` : ""}</p></div>
+              <div className="min-w-0"><p className="truncate font-medium">{mapa.get(t.patient_id)?.nome}</p><p className="text-xs text-muted-foreground">Ocorrência {br(t.ocorrencia)} · atendimento {br(t.atendimento)}{t.numero_estado ? ` · nº ${t.numero_estado}` : ""}</p>{t.excluido && <p className="text-xs text-muted-foreground">Motivo: {t.excluido_motivo}</p>}</div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Selo tom={t.enviado_em ? "verde" : "ambar"}>{t.enviado_em ? `Enviado ${br(t.enviado_em)}` : "Falta enviar ao estado"}</Selo>
-                {pode("edit") && <>
-                  <Button size="sm" variant="outline" onClick={() => setEd(t)}>Editar</Button>
+                {t.excluido ? <Selo tom="vermelho">Excluída</Selo> : <Selo tom={t.enviado_em ? "verde" : "ambar"}>{t.enviado_em ? `Enviado ${br(t.enviado_em)}` : "Falta enviar ao estado"}</Selo>}
+                {pode("edit") && !t.excluido && <>
                   <Button size="sm" variant="outline" onClick={() => { setNumero(t.numero_estado ?? ""); setAbrir(t); }}><ExternalLink className="mr-1 h-3.5 w-3.5" />Formulário do estado</Button>
+                  <Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${t.patient_id}&agravo=${t.dados["185X2587"] === "AO01" ? "drt-acidente-de-trabalho-grave" : "notificacoes&nome=Acidente%20de%20transporte%20terrestre"}&data=${t.atendimento}`}><FileText className="mr-1 h-3.5 w-3.5" />Fazer SINAN</Link></Button>
                 </>}
-                <Button size="sm" variant="outline" disabled={pdf.isPending} onClick={() => pdf.mutate(t)}><FileDown className="mr-1 h-3.5 w-3.5" />Ficha em PDF</Button>
-                {pode("edit") && <>
-                  <Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${t.patient_id}&agravo=${t.dados["185X2587"] === "AO01" ? "drt-acidente-de-trabalho-grave" : "notificacoes&nome=Acidente%20de%20transporte%20terrestre"}`}>SINAN</Link></Button>
-                </>}
+                <span className="flex">
+                  <Icone nome="Ver" de={de(t)} icone={Eye} className="[@media(pointer:coarse)]:hidden" disabled={pdf.isPending} onClick={() => pdf.mutate({ t, modo: "ver" })} />
+                  <Icone nome="Imprimir" de={de(t)} icone={Printer} disabled={pdf.isPending} onClick={() => pdf.mutate({ t, modo: "imprimir" })} />
+                  {pode("edit") && !t.excluido && <>
+                    <Icone nome="Editar" de={de(t)} icone={Pencil} onClick={() => setEd(t)} />
+                    <Icone nome="Excluir" de={de(t)} icone={Trash2} className="text-destructive hover:text-destructive" onClick={() => setExcluir(t)} />
+                  </>}
+                </span>
               </div>
             </li>
           ))}
         </ul>
       )}
       {mais}
-      {ed !== undefined && <AcidenteDialog acidente={ed} vindo={vindo} onFechar={() => { setEd(undefined); if (vindo) { setVindo(null); window.history.replaceState({}, ""); } }} />}
+      <VerPdf pdf={vendo} onFechar={() => setVendo(null)} />
+      {excluir && <ExcluirFicha key={excluir.id} ocupado={apagar.isPending} onFechar={() => setExcluir(null)} onExcluir={(m) => apagar.mutate(m, { onSuccess: () => setExcluir(null) })}
+        texto={`Acidente de ${mapa.get(excluir.patient_id)?.nome ?? "paciente"} em ${br(excluir.ocorrencia)}. A ficha sai da lista e da Conferência, e não pode voltar a ser editada. Fica uma cópia em “Excluídas”.${excluir.enviado_em ? " Ela já foi enviada ao Estado: avise a Secretaria." : ""}`} />}
+      {ed !== undefined && <AcidenteDialog key={ed?.id ?? "novo"} acidente={ed} vindo={vindo} onFechar={() => { setEd(undefined); if (idUrl || pacUrl) set({ id: "", paciente: "" }); if (vindo) { setVindo(null); window.history.replaceState({ ...window.history.state, usr: null }, ""); } }} />}
       <Dialog open={!!abrir} onOpenChange={(a) => !a && setAbrir(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Enviar ao formulário estadual</DialogTitle>

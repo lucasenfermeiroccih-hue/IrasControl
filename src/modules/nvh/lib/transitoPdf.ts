@@ -48,8 +48,8 @@ export async function preencherTransito(e: { pdf: ArrayBuffer | Uint8Array; acid
   for (const [l, t] of textos) escrever(l, t);
   quebrar(v["185X2604"] ?? "", f, 9, 470).slice(0, 8).forEach((l, i) => escrever([1, 67, 473 + i * 13, 474], l));
   if (e.carimbo?.imagem) {
-    const img = await embutir(doc, e.carimbo.imagem), s = Math.min(150 / img.width, 24 / img.height), H = pgs[1].getHeight();
-    pgs[1].drawImage(img, { x: 385, y: H - 700, width: img.width * s, height: img.height * s });
+    const img = await embutir(doc, e.carimbo.imagem), s = Math.min(150 / img.width, 28 / img.height), H = pgs[1].getHeight();
+    pgs[1].drawImage(img, { x: 385, y: H - 701, width: img.width * s, height: img.height * s });
   }
   doc.setTitle("Notificação de acidente de trânsito");
   return doc.save();

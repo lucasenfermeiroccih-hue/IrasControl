@@ -1,3 +1,8 @@
+import { toast } from "sonner";
+
+export interface PdfPronto { bytes: Uint8Array; nome: string; titulo: string }
+export const imprimirPronto = async (p: PdfPronto) => { if (await imprimirPdf(p.bytes, p.nome) === "baixado") toast.info("O PDF foi baixado: abra-o para imprimir"); };
+
 /** No computador abre a janela de impressão; no celular, o menu do aparelho, que tem Imprimir. */
 export async function imprimirPdf(bytes: Uint8Array, nome: string): Promise<"impressao" | "menu" | "baixado"> {
   const arquivo = new File([bytes as BlobPart], nome, { type: "application/pdf" });

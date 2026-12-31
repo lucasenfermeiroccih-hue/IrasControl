@@ -35,7 +35,7 @@ export function PacienteDialog({ aberto, paciente, nomeInicial, onFechar, onSalv
     dados.municipio_ibge = f.uf === "RJ" ? ibgeDe(f.municipio) : f.municipio_ibge ?? null;
     return gravar("nvh_patients", hospitalId!, dados, paciente?.id);
   }, "Paciente salvo");
-  const igual = !paciente && f.nome ? (pacientes.data ?? []).find((p) => normalizar(p.nome) === normalizar(f.nome!)) : undefined;
+  const igual = !paciente && f.nome ? pacientes.ativos.find((p) => normalizar(p.nome) === normalizar(f.nome!)) : undefined;
   const invalido = (f.nome ?? "").trim().length < 3 || (!!f.nascimento && f.nascimento > hoje());
 
   return (
@@ -115,7 +115,8 @@ export function PacienteDialog({ aberto, paciente, nomeInicial, onFechar, onSalv
 
 /** Lista suspensa de pacientes do NVH, com atalho para cadastrar. */
 export function SeletorPaciente({ valor, onChange, disabled }: { valor: string | null; onChange: (id: string) => void; disabled?: boolean }) {
-  const { data = [] } = usePacientes();
+  const { ativos, mapa } = usePacientes();
+  const atual = mapa.get(valor ?? ""), data = atual?.excluido ? [...ativos, atual] : ativos;
   const [novo, setNovo] = useState(false);
   return (
     <>

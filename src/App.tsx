@@ -29,6 +29,7 @@ const DiagRelatorios = lazyPage(() => import("./modules/situational-diagnosis/pa
 const DiagModelos = lazyPage(() => import("./modules/situational-diagnosis/pages/Modelos.tsx"));
 const DiagConfiguracoes = lazyPage(() => import("./modules/situational-diagnosis/pages/Configuracoes.tsx"));
 const NvhPainel = lazyPage(() => import("./modules/nvh/pages/Painel.tsx"));
+const NvhPainelArea = lazyPage(() => import("./modules/nvh/pages/PainelArea.tsx"));
 const NvhPacientes = lazyPage(() => import("./modules/nvh/pages/Pacientes.tsx"));
 const NvhFichasSalvas = lazyPage(() => import("./modules/nvh/pages/FichasSalvas.tsx"));
 const NvhSinanFicha = lazyPage(() => import("./modules/nvh/pages/SinanFicha.tsx"));
@@ -223,6 +224,7 @@ const App = () => (
               <Route path="/diagnostico-situacional/modelos" element={<DiagModelos />} />
               <Route path="/diagnostico-situacional/configuracoes" element={<DiagConfiguracoes />} />
               <Route path="/nvh" element={<NvhPainel />} />
+              <Route path="/nvh/dashboards/:area" element={<NvhPainelArea />} />
               <Route path="/nvh/pacientes" element={<NvhPacientes />} />
               <Route path="/nvh/sinan" element={<NvhSinanFicha />} />
               <Route path="/nvh/fichas" element={<NvhFichasSalvas />} />

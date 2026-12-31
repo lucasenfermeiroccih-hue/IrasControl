@@ -59,16 +59,18 @@ export function conferir(d: Dados, agora: Date, hoje: string): Pendencia[] {
   for (const [gal, ps] of doGal) if (ps.size > 1) add("critico", "GAL", gal, "Mesmo número do GAL em pacientes diferentes", `GAL ${gal} · ${[...ps].map((p) => nome.get(p)).join(", ")}`, `/nvh/gal?q=${encodeURIComponent(gal)}`);
 
   const porNome = new Map<string, Paciente[]>();
-  for (const p of d.pacientes) porNome.set(normalizar(p.nome), [...(porNome.get(normalizar(p.nome)) ?? []), p]);
+  for (const p of d.pacientes) if (!p.excluido) porNome.set(normalizar(p.nome), [...(porNome.get(normalizar(p.nome)) ?? []), p]);
   for (const g of porNome.values()) for (let i = 1; i < g.length; i++) {
     if (!g[0].nascimento || !g[i].nascimento || g[0].nascimento === g[i].nascimento) add("revisar", "Pacientes", g[i].id, "Possível cadastro repetido", g[i].nome, `/nvh/pacientes?q=${encodeURIComponent(g[i].nome)}`);
   }
 
   for (const t of d.transito) {
+    if (t.excluido) continue;
     const quem = nome.get(t.patient_id) ?? "";
     if (!t.enviado_em) add("atencao", "Trânsito", t.id, "Não enviado ao formulário estadual", `${quem} · ${br(t.ocorrencia)}`, "/nvh/transito");
   }
   for (const r of d.antirrabico) {
+    if (r.excluido) continue;
     const p = r.status === "em_andamento" ? proximaDose(r.doses) : null;
     if (p && p.prevista < hoje) add("critico", "Antirrábico", r.id, "Dose atrasada", `${nome.get(r.patient_id) ?? ""} · dia ${p.dia} previsto para ${br(p.prevista)}`, "/nvh/antirrabico");
     if (!r.notification_id) add("revisar", "Antirrábico", r.id, "Sem ficha do SINAN vinculada", nome.get(r.patient_id) ?? "", "/nvh/antirrabico");

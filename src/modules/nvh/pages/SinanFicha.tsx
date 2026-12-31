@@ -15,7 +15,7 @@ import { Carregando, NvhShell } from "../components/NvhShell";
 import { SeletorPaciente } from "../components/PacienteDialog";
 import { Busca, CampoForm, Falha, Lista, Selo, Texto, Vazio } from "../components/ui";
 import { gerarFicha } from "../lib/fichaPdf";
-import { imprimirPdf } from "../lib/imprimir";
+import { imprimirPronto } from "../lib/imprimir";
 import { DETECCAO, STATUS_ROTULO, STATUS_TOM } from "../lib/listas";
 import { hoje, nomeSemana, semanaDe } from "../lib/semana";
 import { carregarDesenho, completar, faltando, fichaPorId, FICHAS, PRAZO_ROTULO, preencherComuns } from "../lib/sinan";
@@ -109,7 +109,7 @@ function Editor({ atual }: { atual?: Notificacao }) {
   const pdf = useAcao(async (imprimir: boolean) => {
     const { bytes, nome } = await gerarFicha({ agravo_id: ficha!.id, arquivo: ficha!.arquivo, respostas: r, observacoes: f.observacoes, carimbo: sujo ? null : atual?.carimbo ?? null, data_notificacao: f.data_notificacao }, paciente?.nome, config?.unidade);
     if (!imprimir) baixar(bytes, nome, "application/pdf");
-    else if (await imprimirPdf(bytes, nome) === "baixado") toast.info("O PDF foi baixado: abra-o para imprimir");
+    else await imprimirPronto({ bytes, nome, titulo: ficha!.nome });
   });
   const falta = d ? faltando(d, r) : [];
   const saidas = <>

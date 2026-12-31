@@ -16,3 +16,14 @@ export const NVH_MENU: { url: string; title: string; icon: LucideIcon }[] = [
   { url: "/nvh/historico", title: "Histórico", icon: History },
   { url: "/nvh/configuracoes", title: "Configurações NVH", icon: Settings2 },
 ];
+/** Painéis por área: entram no menu Dashboards. O final do endereço é o `id` em lib/areas.ts. */
+export const NVH_PAINEIS: typeof NVH_MENU = [
+  { url: "/nvh", title: "NVH: Visão geral", icon: Activity },
+  { url: "/nvh/dashboards/livro", title: "NVH: Agravos", icon: BookOpen },
+  { url: "/nvh/dashboards/sinan", title: "NVH: SINAN", icon: FileText },
+  { url: "/nvh/dashboards/gal", title: "NVH: GAL / LACEN", icon: FlaskConical },
+  { url: "/nvh/dashboards/trauma", title: "NVH: Trauma", icon: Ambulance },
+  { url: "/nvh/dashboards/transito", title: "NVH: Trânsito", icon: Car },
+  { url: "/nvh/dashboards/antirrabico", title: "NVH: Antirrábico", icon: Syringe },
+  { url: "/nvh/dashboards/semanas", title: "NVH: Semanas", icon: CalendarDays },
+];

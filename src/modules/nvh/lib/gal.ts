@@ -1,5 +1,5 @@
 import type { Amostra, Paciente } from "../types";
-import { br, deBr, diasEntre } from "./semana";
+import { br, deBr, diasEntre, hoje, idadeEm } from "./semana";
 import { dataSerie, type AbaLida } from "./planilha";
 import { normalizar } from "./sinan";
 
@@ -16,6 +16,12 @@ const INTERNACAO = { internado: "Internado", ambulatorio: "Ambulatório", nao: "
 const DESFECHO = { alta: "Alta", obito: "Óbito", transferencia: "Transferência" } as const;
 export const idadeTexto = (p?: Pick<Paciente, "idade" | "idade_unidade">) =>
   p?.idade == null ? "" : `${p.idade}${{ "1": " H", "2": " D", "3": " M" }[p.idade_unidade ?? "4"] ?? ""}`;
+
+/** "3 meses", "46 anos": idade de hoje, por extenso. */
+export const idadeDoPaciente = (p: Paciente) => {
+  const i = p.nascimento ? idadeEm(p.nascimento, hoje()) : null;
+  return i ? `${i.valor} ${{ "2": i.valor === 1 ? "dia" : "dias", "3": i.valor === 1 ? "mês" : "meses", "4": i.valor === 1 ? "ano" : "anos" }[i.unidade]}` : idadeTexto(p) && `${idadeTexto(p)}${p.idade_unidade === "4" || !p.idade_unidade ? " anos" : ""}`;
+};
 
 /** Mesmas colunas da planilha do núcleo, com as datas da amostra ao final. */
 export const COLUNAS = ["Data da notificação", "Nº do GAL", "Nome do paciente", "Idade", "Município", "Endemias", "Internação", "Resultado", "Alta", "Obs", "Coleta", "Envio", "Liberação", "Situação"];
