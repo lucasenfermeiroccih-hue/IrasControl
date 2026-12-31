@@ -36,7 +36,7 @@ export function LinhaDialog({ livro, linha, onFechar }: { livro: Livro; linha: L
   const outra = () => salvar.mutate({}, { onSuccess: () => { setF({ data: f.data, setor: f.setor, dados: {} }); document.getElementById("l-paciente")?.focus(); } });
   /** Usa o cadastro que já existe; nome igual com outro nascimento ou prontuário é outra pessoa. */
   const seguir = useAcao(async (para: "sinan" | "transito") => {
-    const iguais = (pacientes ?? []).filter((p) => normalizar(p.nome) === normalizar(linha!.paciente)
+    const iguais = (pacientes ?? []).filter((p) => !p.excluido && normalizar(p.nome) === normalizar(linha!.paciente)
       && !(p.nascimento && linha!.nascimento && p.nascimento !== linha!.nascimento) && !(p.prontuario && linha!.prontuario && p.prontuario !== linha!.prontuario));
     if (iguais.length > 1) throw new Error("Há mais de um cadastro com este nome. Abra pela aba SINAN ou Trânsito e escolha o paciente certo.");
     const m = /^(\d{1,3})\s*([a-zA-Z]*)/.exec(linha!.idade ?? "");

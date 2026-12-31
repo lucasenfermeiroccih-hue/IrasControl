@@ -29,7 +29,7 @@ export interface Paciente {
   escolaridade: string | null; cns: string | null; mae: string | null; telefone: string | null; ocupacao: string | null;
   uf: string | null; municipio: string | null; municipio_ibge: string | null; distrito: string | null; bairro: string | null;
   logradouro: string | null; numero: string | null; complemento: string | null; referencia: string | null; cep: string | null;
-  zona: string | null; pais: string | null; observacoes: string | null; created_at: string;
+  zona: string | null; pais: string | null; observacoes: string | null; excluido: boolean; excluido_motivo: string | null; created_at: string;
 }
 export type StatusNotificacao = "rascunho" | "pronta" | "enviada" | "encerrada" | "cancelada";
 export interface Notificacao {
@@ -50,13 +50,13 @@ export interface Amostra {
 export type FichaResumo = Omit<Notificacao, "respostas" | "carimbo"> & { carimbo_nome: string | null };
 export interface Transito {
   id: string; hospital_id: string; patient_id: string; notification_id: string | null; ocorrencia: string; atendimento: string;
-  dados: Record<string, string>; enviado_em: string | null; numero_estado: string | null; created_at: string;
+  dados: Record<string, string>; enviado_em: string | null; numero_estado: string | null; excluido: boolean; excluido_motivo: string | null; created_at: string;
 }
 export interface Dose { dia: number; prevista: string; aplicada: string | null }
 export interface Antirrabico {
   id: string; hospital_id: string; patient_id: string; notification_id: string | null; exposicao: string; especie: string; tipo_exposicao: string | null;
   gravidade: "leve" | "grave" | null; animal_condicao: string | null; animal_observavel: boolean | null; conduta: string | null; doses: Dose[];
-  local_lesao: string | null; peso: number | null; soro_ml: number | null; soro_em: string | null; unidade_sequencia: string | null; status: "em_andamento" | "concluido" | "suspenso" | "abandono" | "transferido"; observacoes: string | null;
+  local_lesao: string | null; peso: number | null; soro_ml: number | null; soro_em: string | null; unidade_sequencia: string | null; status: "em_andamento" | "concluido" | "suspenso" | "abandono" | "transferido"; observacoes: string | null; excluido: boolean; excluido_motivo: string | null; created_at: string;
 }
 export interface SemanaFechada { hospital_id: string; epi_year: number; epi_week: number; negativa: boolean; total: number; recibo: string | null; observacoes: string | null; fechada_em: string;
   municipio_em: string | null; municipio_recibo: string | null; estado_em: string | null; estado_recibo: string | null }

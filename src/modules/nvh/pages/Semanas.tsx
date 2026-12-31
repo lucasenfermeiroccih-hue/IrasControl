@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { baixar, criarXlsx } from "@/modules/situational-diagnosis/lib/xlsx";
 import { gravar, lerLivro, reabrirSemana, registrarEnvioSemana, useAcao, useLista, useNvh, useResumoLivro } from "../api";
 import { Carregando, NvhShell } from "../components/NvhShell";
-import { CampoForm, Falha, Selo, Texto } from "../components/ui";
+import { CampoForm, Falha, Selo, Texto, Vazio } from "../components/ui";
 import { paraPlanilha } from "../lib/livro";
 import { exportarPdf } from "../lib/pdf";
 import { br, hoje, nomeSemana, semanaDe, semanasDoAno, type Semana } from "../lib/semana";
@@ -15,15 +15,17 @@ import { br, hoje, nomeSemana, semanaDe, semanasDoAno, type Semana } from "../li
 export default function Semanas() {
   const { pode, hospitalId, hospitalName } = useNvh();
   const atual = semanaDe(hoje());
-  const [ano, setAno] = useState(atual.ano);
+  const [ano, setAno] = useState(atual.ano), [sit, setSit] = useState("");
   const [sel, setSel] = useState<Semana | null>(null);
   const [recibo, setRecibo] = useState(""); const [obs, setObs] = useState("");
   const nots = useLista("nvh_notifications"), fechadas = useLista("nvh_weeks");
   const resumo = useResumoLivro("agravos", ano);
-  const semanas = useMemo(() => semanasDoAno(ano), [ano]);
+  const todas = useMemo(() => semanasDoAno(ano), [ano]);
   const porSemana = useMemo(() => { const m = new Map<number, [string, number][]>(); for (const [se, , a, n] of resumo.data ?? []) { const l = m.get(se) ?? []; const x = l.find((y) => y[0] === a); if (x) x[1] += n; else l.push([a, n]); m.set(se, l); } for (const l of m.values()) l.sort((a, b) => b[1] - a[1]); return m; }, [resumo.data]);
   const total = (s: Semana) => (porSemana.get(s.semana) ?? []).reduce((n, [, x]) => n + x, 0);
   const fech = (s: Semana) => fechadas.data?.find((f) => f.epi_year === s.ano && f.epi_week === s.semana);
+  const situa = (s: Semana) => { const f = fech(s); return !f ? (s.fim < hoje() ? "aberta" : "futura") : f.municipio_em && f.estado_em ? "enviada" : "fechada"; };
+  const semanas = todas.filter((s) => !sit || (sit === "negativa" ? !!fech(s)?.negativa : situa(s) === sit));
   const fechar = useAcao((s: Semana) => gravar("nvh_weeks", hospitalId!, { epi_year: s.ano, epi_week: s.semana, negativa: total(s) === 0, recibo: recibo.trim() || null, observacoes: obs.trim() || null }), "Semana fechada");
   const reabrir = useAcao((s: Semana) => reabrirSemana(hospitalId!, s.ano, s.semana), "Semana reaberta");
   const linhasDa = async (s: Semana) => (await lerLivro(hospitalId!, "agravos", { ano: s.ano, semana: s.semana })).reverse();
@@ -38,7 +40,8 @@ export default function Semanas() {
   return (
     <NvhShell titulo="Semanas epidemiológicas" descricao={`Hoje é ${nomeSemana(atual)}: ${br(atual.inicio)} a ${br(atual.fim)}`}
       acoes={<div className="flex items-center gap-1"><Button size="icon" variant="outline" aria-label="Ano anterior" onClick={() => setAno(ano - 1)}><ChevronLeft className="h-4 w-4" /></Button><span className="w-14 text-center font-semibold">{ano}</span><Button size="icon" variant="outline" aria-label="Próximo ano" onClick={() => setAno(ano + 1)}><ChevronRight className="h-4 w-4" /></Button></div>}>
-      {resumo.isError || nots.isError || fechadas.isError ? <Falha erro={(resumo.error ?? nots.error ?? fechadas.error) as Error} tentar={() => { resumo.refetch(); nots.refetch(); fechadas.refetch(); }} /> : resumo.isLoading || nots.isLoading || fechadas.isLoading ? <Carregando /> : (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Situação">{([["", "Todas"], ["aberta", "Falta fechar"], ["fechada", "Falta enviar"], ["enviada", "Enviadas"], ["negativa", "Negativas"]] as const).map(([v, r]) => <Button key={v} size="sm" variant={sit === v ? "default" : "outline"} aria-pressed={sit === v} onClick={() => setSit(v)}>{r}</Button>)}</div>
+      {resumo.isError || nots.isError || fechadas.isError ? <Falha erro={(resumo.error ?? nots.error ?? fechadas.error) as Error} tentar={() => { resumo.refetch(); nots.refetch(); fechadas.refetch(); }} /> : resumo.isLoading || nots.isLoading || fechadas.isLoading ? <Carregando /> : !semanas.length ? <Vazio titulo="Nenhuma semana nesta situação" /> : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {semanas.map((s) => {
             const n = total(s), fe = fech(s), agora = s.inicio === atual.inicio;

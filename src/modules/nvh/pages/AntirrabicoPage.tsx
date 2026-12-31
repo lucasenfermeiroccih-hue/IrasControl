@@ -1,53 +1,83 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { gravar, useAcao, useLista, useNvh, usePacientes } from "../api";
 import { Carregando, NvhShell } from "../components/NvhShell";
+import { ExcluirFicha, Icone } from "../components/FichaAcoes";
+import { Filtros } from "../components/filtros";
+import { useFiltros } from "../components/useFiltros";
+import { mesesDe, opcoesDe } from "../lib/painel";
 import { SeletorPaciente } from "../components/PacienteDialog";
 import { CampoForm, Falha, Lista, Selo, Texto, useParcial, Vazio } from "../components/ui";
 import { aplicarDose, criarDoses, proximaDose } from "../lib/antirrabico";
+import { RABIES_STATUS as STATUS } from "../lib/areas";
 import { br, hoje } from "../lib/semana";
+import { normalizar } from "../lib/sinan";
 import { AGRAVO_RAIVA } from "../lib/livro";
 import type { Antirrabico } from "../types";
 
-const STATUS = { em_andamento: "Em andamento", concluido: "Concluído", suspenso: "Suspenso", abandono: "Abandono", transferido: "Transferido" } as const;
 const ESPECIES = ["Canina", "Felina", "Quiróptera (morcego)", "Primata (macaco)", "Gambá", "Raposa", "Herbívoro doméstico", "Outra"];
 
 export default function AntirrabicoPage() {
-  const { pode } = useNvh();
+  const { pode, hospitalId } = useNvh();
   const lista = useLista("nvh_rabies");
   const { mapa } = usePacientes();
   const [ed, setEd] = useState<Antirrabico | null | undefined>();
-  const { visiveis, mais } = useParcial(lista.data ?? []);
+  const { v, set, um } = useFiltros();
+  const q = v("q"), st = v("situacao"), es = v("especie"), dose = v("dose"), mes = v("mes"), idUrl = v("id"), pacUrl = v("paciente");
+  const [excluir, setExcluir] = useState<Antirrabico | null>(null);
+  const apagar = useAcao((m: string) => gravar("nvh_rabies", hospitalId!, { excluido: true, excluido_motivo: m }, excluir!.id), "Atendimento excluído");
+  useEffect(() => { if (pacUrl && pode("edit")) setEd(null); const r = idUrl && lista.data?.find((x) => x.id === idUrl); if (r) setEd(r); },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [idUrl, pacUrl, lista.data]);
+  const filtrada = useMemo(() => {
+    const t = normalizar(q), h = hoje();
+    const da = (r: Antirrabico) => { const p = r.status === "em_andamento" ? proximaDose(r.doses) : null; return !p ? "sem" : p.prevista < h ? "atrasada" : p.prevista === h ? "hoje" : "futura"; };
+    return (lista.data ?? []).filter((r) => (st === "excluidos" ? r.excluido : !r.excluido && (!st || r.status === st)) && (!es || r.especie === es) && (!mes || r.exposicao.startsWith(mes)) && (!dose || da(r) === dose)
+      && (!t || normalizar([mapa.get(r.patient_id)?.nome, mapa.get(r.patient_id)?.prontuario].join(" ")).includes(t)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lista.data, q, st, es, dose, mes, mapa.size]);
+  const { visiveis, mais } = useParcial(filtrada);
   return (
     <NvhShell titulo="Atendimento antirrábico" descricao="Exposição, esquema de doses e retorno" acoes={<><Button asChild variant="outline"><Link to={`/nvh/livro?agravo=${encodeURIComponent(AGRAVO_RAIVA)}`}>Planilha do soro</Link></Button>{pode("edit") && <Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Novo atendimento</Button>}</>}>
-      {lista.isError ? <Falha erro={lista.error as Error} tentar={() => lista.refetch()} /> : lista.isLoading ? <Carregando /> : !visiveis.length ? <Vazio titulo="Nenhum atendimento" /> : (
+      <Input aria-label="Buscar atendimento" placeholder="Buscar por paciente ou prontuário" value={q} onChange={(e) => set({ q: e.target.value })} />
+      <Filtros algum={!!(q || st || es || dose || mes)} limpar={() => set({ q: "", situacao: "", especie: "", dose: "", mes: "" })}>
+        <Lista valor={st} vazio="Todas as situações" opcoes={[...Object.entries(STATUS), ["excluidos", "Excluídos"]] as [string, string][]} onChange={um("situacao")} />
+        <Lista valor={dose} vazio="Todas as doses" opcoes={[["atrasada", "Dose atrasada"], ["hoje", "Dose hoje"], ["futura", "Próxima dose marcada"], ["sem", "Sem dose a fazer"]]} onChange={um("dose")} />
+        <Lista valor={es} vazio="Todos os animais" opcoes={opcoesDe((lista.data ?? []).map((r) => r.especie))} onChange={um("especie")} />
+        <Lista valor={mes} vazio="Todos os meses" opcoes={mesesDe((lista.data ?? []).map((r) => r.exposicao))} onChange={um("mes")} />
+      </Filtros>
+      {lista.isError ? <Falha erro={lista.error as Error} tentar={() => lista.refetch()} /> : lista.isLoading ? <Carregando /> : !visiveis.length ? <Vazio titulo={lista.data?.length ? "Nenhum atendimento com estes filtros" : "Nenhum atendimento"} /> : (
         <ul className="divide-y rounded-xl border bg-card">{visiveis.map((r) => {
           const p = r.status === "em_andamento" ? proximaDose(r.doses) : null;
           return (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-              <div className="min-w-0"><p className="truncate font-medium">{mapa.get(r.patient_id)?.nome}</p><p className="text-xs text-muted-foreground">{r.especie} · exposição {br(r.exposicao)} · {r.doses.filter((d) => d.aplicada).length} de {r.doses.length} doses</p></div>
+              <div className="min-w-0"><p className="truncate font-medium">{mapa.get(r.patient_id)?.nome}</p><p className="text-xs text-muted-foreground">{r.especie} · exposição {br(r.exposicao)} · {r.doses.filter((d) => d.aplicada).length} de {r.doses.length} doses</p>{r.excluido && <p className="text-xs text-muted-foreground">Motivo: {r.excluido_motivo}</p>}</div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {p && <Selo tom={p.prevista < hoje() ? "vermelho" : p.prevista === hoje() ? "ambar" : "azul"}>Dia {p.dia}: {br(p.prevista)}</Selo>}
-                <Selo tom={r.status === "concluido" ? "verde" : "cinza"}>{STATUS[r.status]}</Selo>
-                <Button size="sm" variant="outline" onClick={() => setEd(r)}>Abrir</Button>
+                {r.excluido ? <Selo tom="vermelho">Excluído</Selo> : <Selo tom={r.status === "concluido" ? "verde" : "cinza"}>{STATUS[r.status]}</Selo>}
                 {r.notification_id ? <Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/${r.notification_id}`}>SINAN</Link></Button>
-                  : pode("edit") && <Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${r.patient_id}&agravo=atendimento-antirrabico`}>Fazer SINAN</Link></Button>}
+                  : pode("edit") && !r.excluido && <Button asChild size="sm" variant="outline"><Link to={`/nvh/sinan/nova?paciente=${r.patient_id}&agravo=atendimento-antirrabico`}>Fazer SINAN</Link></Button>}
+                {!r.excluido && (pode("edit") ? <span className="flex"><Icone nome="Editar" de={mapa.get(r.patient_id)?.nome ?? "paciente"} icone={Pencil} onClick={() => setEd(r)} /><Icone nome="Excluir" de={mapa.get(r.patient_id)?.nome ?? "paciente"} icone={Trash2} className="text-destructive hover:text-destructive" onClick={() => setExcluir(r)} /></span>
+                  : <Button size="sm" variant="outline" onClick={() => setEd(r)}>Abrir</Button>)}
               </div>
             </li>);
         })}</ul>)}
       {mais}
-      {ed !== undefined && <Editor r={ed} onFechar={() => setEd(undefined)} />}
+      {ed !== undefined && <Editor key={ed?.id ?? "novo"} r={ed} paciente={pacUrl} onFechar={() => { setEd(undefined); if (idUrl || pacUrl) set({ id: "", paciente: "" }); }} />}
+      {excluir && <ExcluirFicha key={excluir.id} titulo="Excluir este atendimento?" botao="Excluir atendimento" ocupado={apagar.isPending} onFechar={() => setExcluir(null)} onExcluir={(m) => apagar.mutate(m, { onSuccess: () => setExcluir(null) })}
+        texto={`${mapa.get(excluir.patient_id)?.nome ?? "Paciente"}, exposição em ${br(excluir.exposicao)}. Ele sai da lista e da Conferência. Fica uma cópia em “Excluídos”.`} />}
     </NvhShell>
   );
 }
 
-function Editor({ r, onFechar }: { r: Antirrabico | null; onFechar: () => void }) {
+function Editor({ r, paciente, onFechar }: { r: Antirrabico | null; paciente?: string; onFechar: () => void }) {
   const { hospitalId, pode } = useNvh();
   const nots = useLista("nvh_notifications");
-  const [f, setF] = useState<Partial<Antirrabico>>(r ?? { exposicao: hoje(), status: "em_andamento", doses: [] });
+  const [f, setF] = useState<Partial<Antirrabico>>(r ?? { patient_id: paciente || undefined, exposicao: hoje(), status: "em_andamento", doses: [] });
   const set = (k: keyof Antirrabico) => (v: string) => setF((a) => ({ ...a, [k]: v || null }));
   const doses = f.doses ?? [];
   const trava = !pode("edit");

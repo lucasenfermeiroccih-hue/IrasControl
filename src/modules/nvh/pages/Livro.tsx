@@ -9,10 +9,13 @@ import { lerLivro, POR_PAGINA, useAcao, useLivro, useNvh, useResumoLivro, type F
 import { ImportarDialog, LinhaDialog } from "../components/LivroDialogs";
 import { Carregando, NvhShell } from "../components/NvhShell";
 import { Falha, Lista, Selo, Vazio } from "../components/ui";
-import { EVOLUCOES, paraPlanilha, type LinhaLivro, type Livro as TipoLivro } from "../lib/livro";
+import { EVOLUCOES, paraPlanilha, type LinhaLivro, type Livro as TipoLivro, COLUNAS_LIVRO, SETORES } from "../lib/livro";
+import { SEXO } from "../lib/listas";
+import { Filtros } from "../components/filtros";
 import { exportarPdf } from "../lib/pdf";
 import { br, hoje, nomeSemana, semanaDe, semanasDoAno } from "../lib/semana";
 
+const opcoesDoCampo = (k: string) => (COLUNAS_LIVRO.trauma.find((c) => c.k === k)?.opcoes ?? []).map((o) => [o, o] as [string, string]);
 const MESES = "Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro".split(" ");
 const TOM = { "Óbito": "vermelho", Internado: "azul", "Transferência": "ambar", Alta: "verde" } as Record<string, "vermelho" | "azul" | "ambar" | "verde">;
 
@@ -24,13 +27,13 @@ export default function Livro({ livro }: { livro: TipoLivro }) {
   const [busca, setBusca] = useState(sp.get("q") ?? "");
   useEffect(() => { if (busca === (sp.get("q") ?? "")) return; const t = setTimeout(() => filtro({ q: busca }), 350); return () => clearTimeout(t); }); // procura depois que a pessoa para de digitar
   const ver = sp.get("ver") ?? "";
-  const f: FiltroLivro = { ano, semana: Number(sp.get("se")) || undefined, mes: Number(sp.get("mes")) || undefined, agravo: sp.get("agravo") || undefined, evolucao: sp.get("evolucao") || undefined, busca: sp.get("q") || undefined, revisar: ver === "semdata", excluidos: ver === "retiradas" };
+  const f: FiltroLivro = { ano, semana: Number(sp.get("se")) || undefined, mes: Number(sp.get("mes")) || undefined, agravo: sp.get("agravo") || undefined, evolucao: sp.get("evolucao") || undefined, setor: sp.get("setor") || undefined, sexo: sp.get("sexo") || undefined, internado: sp.get("internado") || undefined, chegada: sp.get("chegada") || undefined, busca: sp.get("q") || undefined, revisar: ver === "semdata", excluidos: ver === "retiradas" };
   const q = useLivro(livro, f, pagina), resumo = useResumoLivro(livro, ano);
   const [ed, setEd] = useState<LinhaLivro | null | undefined>();
   const [imp, setImp] = useState(false);
   const agravos = useMemo(() => { const m = new Map<string, number>(); for (const [, , a, n] of resumo.data ?? []) m.set(a, (m.get(a) ?? 0) + n); return [...m].sort((a, b) => b[1] - a[1]); }, [resumo.data]);
   const titulo = livro === "agravos" ? "Livro de agravos" : "Trauma";
-  const recorte = [f.semana ? nomeSemana({ ano, semana: f.semana }) : f.mes ? `${MESES[f.mes - 1]}/${ano}` : String(ano), f.agravo, f.evolucao === "-" ? "Sem evolução" : f.evolucao].filter(Boolean).join(" · ");
+  const recorte = [f.semana ? nomeSemana({ ano, semana: f.semana }) : f.mes ? `${MESES[f.mes - 1]}/${ano}` : String(ano), f.agravo, f.evolucao === "-" ? "Sem evolução" : f.evolucao, f.setor, f.sexo && SEXO.find(([c]) => c === f.sexo)?.[1], f.chegada && `chegada: ${f.chegada}`, f.internado && `internação: ${f.internado}`].filter(Boolean).join(" · ");
   const arquivo = `${livro}-${[ano, f.semana && `se${f.semana}`, f.mes && `mes${f.mes}`].filter(Boolean).join("-")}`;
   const exportar = useAcao(async (tipo: "xlsx" | "pdf") => {
     const linhas = (await lerLivro(hospitalId!, livro, f)).reverse(); // na planilha, a mais antiga vem primeiro
@@ -50,15 +53,19 @@ export default function Livro({ livro }: { livro: TipoLivro }) {
           <DropdownMenuContent><DropdownMenuItem onClick={() => exportar.mutate("xlsx")}>Planilha (mesmas colunas)</DropdownMenuItem><DropdownMenuItem onClick={() => exportar.mutate("pdf")}>PDF</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         {pode("edit") && <><Button variant="outline" onClick={() => setImp(true)}><Upload className="mr-1 h-4 w-4" />Importar planilha</Button><Button onClick={() => setEd(null)}><Plus className="mr-1 h-4 w-4" />Incluir</Button></>}
       </>}>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[6rem_9rem_1fr_9rem_9rem_1fr]">
+      <Filtros algum={temFiltro} limpar={() => { setBusca(""); setSp({ ano: String(ano) }, { replace: true }); }}>
         <Lista valor={String(ano)} vazio="Ano" opcoes={Array.from({ length: 6 }, (_, i) => String(semanaDe(hoje()).ano + 1 - i)).concat(String(ano)).filter((a, i, l) => l.indexOf(a) === i).map((a) => [a, a] as [string, string])} onChange={(v) => filtro({ ano: v, se: "" })} />
         {livro === "agravos" ? <Lista valor={sp.get("se")} vazio="Todas as semanas" opcoes={semanasDoAno(ano).map((s) => [String(s.semana), `SE ${String(s.semana).padStart(2, "0")} (${br(s.inicio).slice(0, 5)})`] as [string, string])} onChange={(v) => filtro({ se: v, mes: "" })} />
           : <Lista valor={sp.get("mes")} vazio="Ano inteiro" opcoes={MESES.map((m, i) => [String(i + 1), m] as [string, string])} onChange={(v) => filtro({ mes: v })} />}
         <Lista valor={sp.get("agravo")} vazio={livro === "agravos" ? "Todos os agravos" : "Todas as ocorrências"} opcoes={agravos.map(([a, n]) => [a, `${a} (${n.toLocaleString("pt-BR")})`] as [string, string])} onChange={(v) => filtro({ agravo: v })} />
-        {livro === "agravos" ? <Lista valor={sp.get("evolucao")} vazio="Evolução" opcoes={[...EVOLUCOES.map((e) => [e, e] as [string, string]), ["-", "Sem evolução"]]} onChange={(v) => filtro({ evolucao: v })} /> : <span className="hidden lg:block" />}
+        {livro === "agravos" ? <Lista valor={sp.get("evolucao")} vazio="Evolução" opcoes={[...EVOLUCOES.map((e) => [e, e] as [string, string]), ["-", "Sem evolução"]]} onChange={(v) => filtro({ evolucao: v })} /> : <>
+          <Lista valor={sp.get("chegada")} vazio="Como chegou" opcoes={opcoesDoCampo("chegada")} onChange={(v) => filtro({ chegada: v })} />
+          <Lista valor={sp.get("internado")} vazio="Internação" opcoes={opcoesDoCampo("internado")} onChange={(v) => filtro({ internado: v })} /></>}
+        {livro === "agravos" && <Lista valor={sp.get("setor")} vazio="Todos os setores" opcoes={SETORES.map((s) => [s, s] as [string, string])} onChange={(v) => filtro({ setor: v })} />}
+        <Lista valor={sp.get("sexo")} vazio="Todos os sexos" opcoes={SEXO} onChange={(v) => filtro({ sexo: v })} />
         <Lista valor={ver} vazio="No livro" opcoes={[["semdata", "Sem data"], ["retiradas", "Retiradas"]]} onChange={(v) => filtro({ ver: v })} />
-        <Input className="col-span-2 lg:col-span-1" aria-label="Buscar no livro" placeholder="Nome ou prontuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      </div>
+        <Input className="col-span-2 sm:col-span-1" aria-label="Buscar no livro" placeholder="Nome ou prontuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </Filtros>
       {q.isError ? <Falha erro={q.error as Error} tentar={() => q.refetch()} /> : !q.data ? <Carregando /> : !total ? <Vazio titulo={temFiltro ? "Nada com estes filtros" : `O livro de ${ano} está vazio`} texto={temFiltro ? undefined : "Importe a planilha que o núcleo já usa ou inclua a primeira linha."} /> : (
         <div className={`overflow-x-auto rounded-xl border bg-card ${q.isPlaceholderData ? "opacity-60" : ""}`}>
           <table className="w-full min-w-[52rem] text-sm">

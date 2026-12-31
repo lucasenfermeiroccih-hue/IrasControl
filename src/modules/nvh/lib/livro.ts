@@ -211,3 +211,10 @@ export function paraPlanilha(livro: Livro, linhas: LinhaLivro[]): (string | numb
   const comSemana = <T,>(a: T[], s: T) => (livro === "agravos" ? [...a.slice(0, 2), s, ...a.slice(2)] : a);
   return [comSemana(cols.map((c) => c.titulo), "Semana"), ...linhas.map((l) => comSemana<string | number>(cols.map((c) => v(l, c)), l.epi_week))];
 }
+
+/** A linha da planilha é deste paciente? Mesmo nome, ou mesmo prontuário com o mesmo primeiro nome; nascimento diferente descarta. */
+export function mesmaPessoa(p: { nome: string; prontuario: string | null; nascimento: string | null }, l: Pick<LinhaLivro, "paciente" | "prontuario" | "nascimento">): boolean {
+  if (p.nascimento && l.nascimento && p.nascimento !== l.nascimento) return false;
+  const a = normalizar(p.nome), b = normalizar(l.paciente);
+  return a === b || (!!p.prontuario && p.prontuario.trim() === l.prontuario?.trim() && a.split(" ")[0] === b.split(" ")[0]);
+}

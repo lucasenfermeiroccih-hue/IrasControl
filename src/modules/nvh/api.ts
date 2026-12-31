@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospitalContext } from "@/hooks/useHospitalContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
-import { juntar, type Leitura, type LinhaLivro, type Livro } from "./lib/livro";
+import { juntar, mesmaPessoa, type Leitura, type LinhaLivro, type Livro } from "./lib/livro";
+import type { Contas, Filtros } from "./lib/painel";
 import type { Amostra, Antirrabico, Carimbo, Config, FichaResumo, Historico, Notificacao, Paciente, SemanaFechada, Tarefa, Transito } from "./types";
 
 interface Resultado { data: unknown; error: { message: string; code?: string } | null }
@@ -47,10 +48,10 @@ export function useNvh() {
   return { hospitalId, hospitalName, acesso, pode };
 }
 
-export function useLista<K extends keyof Tabelas>(nome: K) {
+export function useLista<K extends keyof Tabelas>(nome: K, ativo = true) {
   const { hospitalId } = useHospitalContext();
   return useQuery({
-    queryKey: ["nvh", hospitalId, nome], enabled: !!hospitalId, staleTime: 30_000,
+    queryKey: ["nvh", hospitalId, nome], enabled: ativo && !!hospitalId, staleTime: 30_000,
     queryFn: async () => {
       const [campo, crescente] = ORDEM[nome];
       const q = () => {
@@ -68,7 +69,8 @@ export function useFicha(id?: string) {
 }
 export function usePacientes() {
   const q = useLista("nvh_patients");
-  return { ...q, mapa: new Map((q.data ?? []).map((p) => [p.id, p])) };
+  // o mapa guarda também os excluídos: registro antigo continua mostrando de quem é
+  return { ...q, mapa: new Map((q.data ?? []).map((p) => [p.id, p])), ativos: (q.data ?? []).filter((p) => !p.excluido) };
 }
 export function useConfig() {
   const { hospitalId } = useHospitalContext();
@@ -105,7 +107,7 @@ export const registrarEnvioSemana = (hospitalId: string, ano: number, semana: nu
 export const excluirTarefa = (id: string) => ler<null>(tabela("nvh_tasks").delete().eq("id", id));
 
 // ---- Livro de agravos e de trauma: 20 mil linhas por ano, então busca e conta no servidor
-export interface FiltroLivro { ano: number; semana?: number; mes?: number; agravo?: string; evolucao?: string; busca?: string; revisar?: boolean; excluidos?: boolean }
+export interface FiltroLivro { ano: number; semana?: number; mes?: number; agravo?: string; evolucao?: string; setor?: string; sexo?: string; internado?: string; chegada?: string; busca?: string; revisar?: boolean; excluidos?: boolean }
 export const POR_PAGINA = 100;
 function consultaLivro(hospitalId: string, livro: Livro, f: FiltroLivro, opcoes?: object) {
   let q = (tabela("nvh_book").select as unknown as (c: string, o?: object) => Consulta)("*", opcoes).eq("hospital_id", hospitalId).eq("livro", livro).eq("epi_year", f.ano).eq("excluido", !!f.excluidos);
@@ -113,6 +115,10 @@ function consultaLivro(hospitalId: string, livro: Livro, f: FiltroLivro, opcoes?
   if (f.mes) q = q.gte("data", `${f.ano}-${String(f.mes).padStart(2, "0")}-01`).lt("data", f.mes === 12 ? `${f.ano + 1}-01-01` : `${f.ano}-${String(f.mes + 1).padStart(2, "0")}-01`);
   if (f.agravo) q = q.eq("agravo", f.agravo);
   if (f.evolucao) q = f.evolucao === "-" ? q.is("evolucao", null) : q.eq("evolucao", f.evolucao);
+  if (f.setor) q = q.eq("setor", f.setor);
+  if (f.sexo) q = q.eq("sexo", f.sexo);
+  if (f.internado) q = q.eq("dados->>internado", f.internado);
+  if (f.chegada) q = q.eq("dados->>chegada", f.chegada);
   if (f.revisar) q = q.is("data", null);
   const t = (f.busca ?? "").replace(/[%_,()"\\*]/g, " ").trim();
   if (t) q = q.or(/^\d+$/.test(t) ? `prontuario.ilike.${t}%` : `paciente.ilike.%${t}%`);
@@ -137,6 +143,23 @@ export type Contagem = [number, number | null, string, number, number];
 export function useResumoLivro(livro: Livro, ano: number) {
   const { hospitalId } = useHospitalContext();
   return useQuery({ queryKey: ["nvh", hospitalId, "resumo", livro, ano], enabled: !!hospitalId, staleTime: 30_000, queryFn: () => rpc<Contagem[]>("nvh_book_summary", { p_hospital: hospitalId, p_livro: livro, p_ano: ano }) });
+}
+export function usePainelLivro(livro: Livro, de: string, ate: string, filtros: Filtros, ativo: boolean) {
+  const { hospitalId } = useHospitalContext();
+  return useQuery({ queryKey: ["nvh", hospitalId, "painel", livro, de, ate, filtros], enabled: ativo && !!hospitalId, staleTime: 30_000, placeholderData: (a) => a, queryFn: () => rpc<Contas>("nvh_book_dash", { p_hospital: hospitalId, p_livro: livro, p_de: de, p_ate: ate, p_filtros: filtros }) });
+}
+/** Linhas do livro e do trauma com o mesmo nome (sem ligar para acento) ou o mesmo prontuário. */
+export function useLivroDoPaciente(p?: Paciente) {
+  const { hospitalId } = useHospitalContext();
+  return useQuery({
+    queryKey: ["nvh", hospitalId, "livro-paciente", p?.id, p?.nome, p?.prontuario, p?.nascimento], enabled: !!p && !!hospitalId,
+    queryFn: async () => {
+      // "_" vale por qualquer letra: cobre acento e tira o que tem sentido próprio na consulta
+      const nome = p!.nome.normalize("NFC").trim().replace(/[^A-Za-z0-9 ]/g, "_").replace(/[aeiouc]/gi, "_"), pront = (p!.prontuario ?? "").replace(/[^A-Za-z0-9]/g, "");
+      const q = tabela("nvh_book").select("*").eq("hospital_id", hospitalId).eq("excluido", false).or(`paciente.ilike.${nome}${pront ? `,prontuario.eq.${pront}` : ""}`).order("data", { ascending: false }).limit(200);
+      return (await ler<LinhaLivro[]>(q)).filter((l) => mesmaPessoa(p!, l));
+    },
+  });
 }
 export async function gravarLivro(hospitalId: string, dados: Partial<LinhaLivro>, id?: string): Promise<LinhaLivro> {
   const r = id ? await ler<LinhaLivro | null>(tabela("nvh_book").update(dados).eq("id", id).select("*").maybeSingle())

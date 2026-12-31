@@ -1,4 +1,4 @@
--- Desfaz 20261230194947_nvh_modulo.sql e 20261230201404_nvh_livro.sql. APAGA TODOS OS DADOS DO NVH: exporte antes.
+-- Desfaz todas as migrações *_nvh_*.sql. APAGA TODOS OS DADOS DO NVH: exporte antes.
 DROP TABLE IF EXISTS public.nvh_book, public.nvh_audit_log, public.nvh_tasks, public.nvh_weeks, public.nvh_rabies, public.nvh_traffic,
   public.nvh_samples, public.nvh_notifications, public.nvh_patients, public.nvh_stamps, public.nvh_settings;
 DO $$

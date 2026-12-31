@@ -1,26 +1,18 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { ErroTela } from "@/components/ErroTela";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { rpc, useAcao, useNvh } from "../api";
-import { NVH_MENU } from "../navigation";
 
-/** Moldura das telas do NVH: título, submenu, ativação e permissão. */
+/** Moldura das telas do NVH: título, ativação e permissão. */
 export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
   titulo: string; descricao?: string; acoes?: ReactNode; children: ReactNode; /** tela que a CCIH também abre */ ccih?: boolean;
 }) {
   const { hospitalId, acesso, pode } = useNvh();
   const { pathname } = useLocation();
   const ativar = useAcao(() => rpc("nvh_install", { p_hospital: hospitalId }), "Módulo NVH ativado");
-  const abas = useRef<HTMLElement>(null);
-  // no celular as abas rolam: a aba aberta fica sempre à vista
-  useEffect(() => {
-    const n = abas.current, a = n?.querySelector<HTMLElement>("[aria-current=page]");
-    if (n && a) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2;
-  }, [pathname, acesso.data]);
   const soCcih = !pode("view") && pode("ccih");
 
   let corpo: ReactNode = children;
@@ -33,7 +25,7 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
       {acesso.data.admin && <Button disabled={ativar.isPending} onClick={() => ativar.mutate(undefined as never)}>Ativar o módulo</Button>}
     </Aviso>
   );
-  else if (!pode("view") && !(ccih && pode("ccih"))) corpo = <Aviso titulo="Sem acesso ao NVH" texto="Peça ao administrador a permissão “Ver o NVH” em Permissões." />;
+  else if (!pode("view") && !(ccih && pode("ccih"))) corpo = <Aviso titulo="Sem acesso ao NVH" texto="Peça ao administrador a permissão “Ver o NVH” em Permissões.">{soCcih && <Button asChild variant="outline"><Link to="/nvh/ccih">Abrir os casos para a CCIH</Link></Button>}</Aviso>;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 px-3 py-4 sm:px-6">
@@ -45,16 +37,6 @@ export function NvhShell({ titulo, descricao, acoes, children, ccih = false }: {
         </div>
         {corpo === children && acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </header>
-      <nav ref={abas} aria-label="Seções do NVH" className="relative -mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 sm:w-auto sm:flex-wrap rounded-xl border bg-muted/40 p-1">
-          {NVH_MENU.filter((m) => !soCcih || m.url === "/nvh/ccih").map((m) => (
-            <NavLink key={m.url} to={m.url} end={m.url === "/nvh"} className={({ isActive }) => cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors",
-              isActive ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-              {m.title.replace(" NVH", "")}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
       <ErroTela chave={pathname}>{corpo}</ErroTela>
     </div>
   );

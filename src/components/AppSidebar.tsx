@@ -5,7 +5,7 @@ import {
   ClipboardList, Puzzle, ExternalLink, ShieldCheck, ShieldAlert, HardHat, History, Baby, BookOpen,
   ChevronDown, Trophy, AlertTriangle, LineChart, ListChecks, Settings2, Smartphone, SearchCheck,
 } from "lucide-react";
-import { NVH_MENU } from "@/modules/nvh/navigation";
+import { NVH_MENU, NVH_PAINEIS } from "@/modules/nvh/navigation";
 import { NavLink } from "@/components/NavLink";
 import { Icone3D } from "@/components/Icone3D";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -282,6 +282,9 @@ export function AppSidebar() {
     setOpenGroups(next);
   };
 
+  // com o NVH ativo, Dashboards ganha um painel para cada área do núcleo
+  const comPaineis = (section: (typeof publicSections)[number]) => (nvhInstalado && section.label === "Dashboards" ? { ...section, items: [...section.items, ...NVH_PAINEIS] } : section);
+
   const renderSection = (section: { label: string; items: { title: string; url: string; icon: React.ElementType }[] }) => {
     const hasActive = section.items.some((i) => location.pathname === i.url);
     const isOpen = collapsed || (openGroups[section.label] ?? hasActive);
@@ -360,7 +363,7 @@ export function AppSidebar() {
         )}
 
         {/* Geral → Relatórios */}
-        {publicSections.map(renderSection)}
+        {publicSections.map((s) => renderSection(comPaineis(s)))}
 
 
 
